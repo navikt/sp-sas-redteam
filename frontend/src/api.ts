@@ -1,20 +1,20 @@
-import type { Overstyring, RedTeamCalendar } from './types'
+import type { Overstyring, RedTeamCalendar } from './types';
 
 export class ApiError extends Error {
-    status: number
+    status: number;
 
     constructor(message: string, status: number) {
-        super(message)
-        this.status = status
+        super(message);
+        this.status = status;
     }
 }
 
 export async function hentRedTeam(): Promise<RedTeamCalendar> {
-    const response = await fetch('/red-team')
+    const response = await fetch('/red-team');
     if (!response.ok) {
-        throw new ApiError(await response.text(), response.status)
+        throw new ApiError(await response.text(), response.status);
     }
-    return (await response.json()) as RedTeamCalendar
+    return (await response.json()) as RedTeamCalendar;
 }
 
 export async function lagreOverstyringer(overstyringer: Overstyring[]): Promise<void> {
@@ -22,8 +22,8 @@ export async function lagreOverstyringer(overstyringer: Overstyring[]): Promise<
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(overstyringer),
-    })
+    });
     if (!response.ok) {
-        throw new ApiError(await response.text(), response.status)
+        throw new ApiError(await response.text(), response.status);
     }
 }

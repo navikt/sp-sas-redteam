@@ -1,126 +1,140 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Alert, BodyShort, Box, Button, Detail, HStack, Heading, Page, Table, UNSAFE_Combobox, VStack } from '@navikt/ds-react'
-import { hentRedTeam, lagreOverstyringer } from './api'
-import type { Day, DayTeam, Overstyring, RedTeamCalendar } from './types'
+import { useCallback, useEffect, useState } from 'react';
 
-const helgeemojis = ['🏖️', '🏄', '🥏', '⚽️', '🛌', '🍹', '🌞', '💃', '🎤']
+import {
+    Alert,
+    BodyShort,
+    Box,
+    Button,
+    Detail,
+    HStack,
+    Heading,
+    Page,
+    Table,
+    UNSAFE_Combobox,
+    VStack,
+} from '@navikt/ds-react';
+
+import { hentRedTeam, lagreOverstyringer } from './api';
+import type { Day, DayTeam, Overstyring, RedTeamCalendar } from './types';
+
+const helgeemojis = ['🏖️', '🏄', '🥏', '⚽️', '🛌', '🍹', '🌞', '💃', '🎤'];
 
 function helgetekst(fra: string, til: string): string {
-    const emoji = helgeemojis[Number(fra.replaceAll('-', '')) % helgeemojis.length]
-    return `${emoji} Ikke red team-${fra === til ? 'dag' : 'dager'} ${emoji}`
+    const emoji = helgeemojis[Number(fra.replaceAll('-', '')) % helgeemojis.length];
+    return `${emoji} Ikke red team-${fra === til ? 'dag' : 'dager'} ${emoji}`;
 }
 
-type Rad = { type: 'dag'; day: Day; dagIndeks: number } | { type: 'fri'; fra: string; til: string }
+type Rad = { type: 'dag'; day: Day; dagIndeks: number } | { type: 'fri'; fra: string; til: string };
 
 // Helger og helligdager som følger etter hverandre, slås sammen til én lav rad.
 function lagRader(days: Day[]): Rad[] {
     return days.reduce<Rad[]>((rader, day, dagIndeks) => {
-        const forrige = rader.at(-1)
-        if (day.teams) return [...rader, { type: 'dag', day, dagIndeks }]
-        if (forrige?.type === 'fri') return [...rader.slice(0, -1), { ...forrige, til: day.date }]
-        return [...rader, { type: 'fri', fra: day.date, til: day.date }]
-    }, [])
+        const forrige = rader.at(-1);
+        if (day.teams) return [...rader, { type: 'dag', day, dagIndeks }];
+        if (forrige?.type === 'fri') return [...rader.slice(0, -1), { ...forrige, til: day.date }];
+        return [...rader, { type: 'fri', fra: day.date, til: day.date }];
+    }, []);
 }
 
 function sammeMedlemmer(a: string[], b: string[]): boolean {
-    return a.length === b.length && a.every((it) => b.includes(it))
+    return a.length === b.length && a.every((it) => b.includes(it));
 }
 
 // Hvis man går inn på siden på en lørdag eller søndag, mangler den første dagen teams.
 function finnTeamnavn(days: Day[]): string[] {
-    return days.find((day) => day.teams !== undefined)?.teams?.map((team) => team.team) ?? []
+    return days.find((day) => day.teams !== undefined)?.teams?.map((team) => team.team) ?? [];
 }
 
 function nesteRedTeamDag(days: Day[], dagIndeks: number): Day | undefined {
-    return days.slice(dagIndeks + 1).find((day) => day.teams !== undefined)
+    return days.slice(dagIndeks + 1).find((day) => day.teams !== undefined);
 }
 
-const lavRad = { paddingBlock: 'var(--ax-space-2)' }
-const endretCelle = { backgroundColor: 'var(--ax-bg-warning-soft)' }
-const lagrelinje = { position: 'sticky', bottom: 0, zIndex: 1 } as const
+const lavRad = { paddingBlock: 'var(--ax-space-2)' };
+const endretCelle = { backgroundColor: 'var(--ax-bg-warning-soft)' };
+const lagrelinje = { position: 'sticky', bottom: 0, zIndex: 1 } as const;
 
 function App() {
-    const [kalender, setKalender] = useState<RedTeamCalendar | null>(null)
-    const [overstyringer, setOverstyringer] = useState<Overstyring[]>([])
-    const [feil, setFeil] = useState<string | null>(null)
-    const [lagrer, setLagrer] = useState(false)
+    const [kalender, setKalender] = useState<RedTeamCalendar | null>(null);
+    const [overstyringer, setOverstyringer] = useState<Overstyring[]>([]);
+    const [feil, setFeil] = useState<string | null>(null);
+    const [lagrer, setLagrer] = useState(false);
 
     const oppdater = useCallback(
         () =>
             hentRedTeam()
                 .then((nyKalender) => {
-                    setKalender(nyKalender)
-                    setFeil(null)
+                    setKalender(nyKalender);
+                    setFeil(null);
                 })
                 .catch((err: unknown) => setFeil(`Får ikke kontakt med red team-API-et: ${String(err)}`)),
         [],
-    )
+    );
 
     useEffect(() => {
-        void oppdater()
-    }, [oppdater])
+        void oppdater();
+    }, [oppdater]);
 
     function valgteMedlemmer(date: string, dayTeam: DayTeam): string[] {
-        const overstyring = overstyringer.find((it) => it.date === date && it.team === dayTeam.team)
-        return overstyring?.redteamMembers ?? dayTeam.redteamMembers.map((member) => member.name)
+        const overstyring = overstyringer.find((it) => it.date === date && it.team === dayTeam.team);
+        return overstyring?.redteamMembers ?? dayTeam.redteamMembers.map((member) => member.name);
     }
 
     function opprinneligeMedlemmer(overstyring: Overstyring): string[] {
         const dayTeam = kalender?.days
             .find((day) => day.date === overstyring.date)
-            ?.teams?.find((it) => it.team === overstyring.team)
-        return dayTeam?.redteamMembers.map((member) => member.name) ?? []
+            ?.teams?.find((it) => it.team === overstyring.team);
+        return dayTeam?.redteamMembers.map((member) => member.name) ?? [];
     }
 
-    const endringer = overstyringer.filter(
-        (it) => !sammeMedlemmer(it.redteamMembers, opprinneligeMedlemmer(it)),
-    )
+    const endringer = overstyringer.filter((it) => !sammeMedlemmer(it.redteamMembers, opprinneligeMedlemmer(it)));
 
     function erEndret(date: string, dayTeam: DayTeam): boolean {
-        return endringer.some((it) => it.date === date && it.team === dayTeam.team)
+        return endringer.some((it) => it.date === date && it.team === dayTeam.team);
     }
 
     function velg(date: string, dayTeam: DayTeam, medlem: string, erValgt: boolean) {
-        const forrige = valgteMedlemmer(date, dayTeam)
-        const redteamMembers = erValgt ? [...forrige, medlem] : forrige.filter((it) => it !== medlem)
+        const forrige = valgteMedlemmer(date, dayTeam);
+        const redteamMembers = erValgt ? [...forrige, medlem] : forrige.filter((it) => it !== medlem);
         setOverstyringer([
             ...overstyringer.filter((it) => it.date !== date || it.team !== dayTeam.team),
             { date, team: dayTeam.team, redteamMembers },
-        ])
+        ]);
     }
 
     function kopierTilNesteDag(dagIndeks: number) {
-        if (!kalender) return
-        const dag = kalender.days[dagIndeks]
-        const nesteDag = nesteRedTeamDag(kalender.days, dagIndeks)
-        if (!dag.teams || !nesteDag?.teams) return
+        if (!kalender) return;
+        const dag = kalender.days[dagIndeks];
+        const nesteDag = nesteRedTeamDag(kalender.days, dagIndeks);
+        if (!dag.teams || !nesteDag?.teams) return;
         const kopierte = nesteDag.teams.flatMap((nesteDayTeam) => {
-            const dayTeam = dag.teams?.find((it) => it.team === nesteDayTeam.team)
-            if (!dayTeam) return []
-            return [{ date: nesteDag.date, team: nesteDayTeam.team, redteamMembers: valgteMedlemmer(dag.date, dayTeam) }]
-        })
+            const dayTeam = dag.teams?.find((it) => it.team === nesteDayTeam.team);
+            if (!dayTeam) return [];
+            return [
+                { date: nesteDag.date, team: nesteDayTeam.team, redteamMembers: valgteMedlemmer(dag.date, dayTeam) },
+            ];
+        });
         setOverstyringer([
             ...overstyringer.filter(
                 (it) => it.date !== nesteDag.date || !kopierte.some((kopiert) => kopiert.team === it.team),
             ),
             ...kopierte,
-        ])
+        ]);
     }
 
     async function lagre() {
-        setLagrer(true)
+        setLagrer(true);
         try {
-            await lagreOverstyringer(endringer)
-            setOverstyringer([])
-            await oppdater()
+            await lagreOverstyringer(endringer);
+            setOverstyringer([]);
+            await oppdater();
         } catch (err) {
-            setFeil(`Klarte ikke å oppdatere red team: ${String(err)}`)
+            setFeil(`Klarte ikke å oppdatere red team: ${String(err)}`);
         } finally {
-            setLagrer(false)
+            setLagrer(false);
         }
     }
 
-    const teamnavn = kalender ? finnTeamnavn(kalender.days) : []
+    const teamnavn = kalender ? finnTeamnavn(kalender.days) : [];
 
     return (
         <Page>
@@ -164,7 +178,7 @@ function App() {
                                         <Table.Row key={rad.day.date}>
                                             <Table.HeaderCell scope="row">{rad.day.date}</Table.HeaderCell>
                                             {rad.day.teams?.map((dayTeam) => {
-                                                const endret = erEndret(rad.day.date, dayTeam)
+                                                const endret = erEndret(rad.day.date, dayTeam);
                                                 return (
                                                     <Table.DataCell
                                                         key={dayTeam.team}
@@ -189,7 +203,7 @@ function App() {
                                                             {endret && <Detail aria-hidden>Ikke lagret</Detail>}
                                                         </VStack>
                                                     </Table.DataCell>
-                                                )
+                                                );
                                             })}
                                             <Table.DataCell>
                                                 {nesteRedTeamDag(kalender.days, rad.dagIndeks) && (
@@ -237,7 +251,7 @@ function App() {
                 </VStack>
             </Page.Block>
         </Page>
-    )
+    );
 }
 
-export default App
+export default App;
