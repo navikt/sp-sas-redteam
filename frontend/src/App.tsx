@@ -312,16 +312,9 @@ function App() {
                                                                                 : undefined
                                                                         }
                                                                         isMultiSelect
-                                                                        options={
-                                                                            kalender.teams
-                                                                                .find(
-                                                                                    (team) =>
-                                                                                        team.name === dayTeam.team,
-                                                                                )
-                                                                                ?.members.map(
-                                                                                    (member) => member.name,
-                                                                                ) ?? []
-                                                                        }
+                                                                        options={kalender.personer.map(
+                                                                            (person) => person.name,
+                                                                        )}
                                                                         selectedOptions={valgteMedlemmer(
                                                                             rad.day.date,
                                                                             dayTeam,

@@ -10,8 +10,6 @@ import io.ktor.server.testing.*
 import io.mockk.mockk
 import no.nav.helse.model.MemberDto
 import no.nav.helse.model.RedTeam
-import no.nav.helse.model.TeamDto
-import no.nav.helse.model.Teams
 import no.nav.helse.slack.SlackUpdater
 import org.intellij.lang.annotations.Language
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -23,16 +21,11 @@ internal class E2ETest {
     private val startdate = LocalDate.of(2025, 1, 7)
 
     private fun ApplicationTestBuilder.startApp() {
-        val getRedTeam = {
-            Teams(
-                TeamDto("Utvikling", listOf(MemberDto("Elias", "slack1"), MemberDto("Jakob", "slack2"), MemberDto("Håkon", "slack3"), MemberDto("Amalie", "slack4"))),
-                TeamDto("Fag", listOf(MemberDto("Margrethe", "slack5"))),
-            )
-        }
+        val personer = listOf(MemberDto("Elias", "slack1"), MemberDto("Jakob", "slack2"), MemberDto("Håkon", "slack3"), MemberDto("Amalie", "slack4"), MemberDto("Margrethe", "slack5"))
         val mediator =
             object : RedteamMediator(
                 slackUpdater = mockk<SlackUpdater>(relaxed = true),
-                redTeam = RedTeam(getRedTeam),
+                redTeam = RedTeam { personer },
             ) {
                 override fun redTeamCalendar(span: Pair<LocalDate, LocalDate>) = super.redTeamCalendar(startdate to startdate.plusDays(14))
             }

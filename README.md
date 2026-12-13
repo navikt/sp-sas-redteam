@@ -7,13 +7,15 @@ Imaget heter `sp-sas-redteam` som repoet, men Nais-applikasjonen heter av histor
 ## Hva appen gjør
 
 - **Kalender:** Viser hvem som har speilvakt hver arbeidsdag. Det er bare de som er valgt for dagen. Dager der ingen er valgt, har ingen på vakt. En speilvakt kan ikke lagres tom, så du bytter personer i stedet for å fjerne alle. Helger og helligdager hoppes over.
-- **Valg av speilvakt:** På https://speilvakt.ansatt.nav.no velger du hvem som har speilvakt (se [frontend/](frontend/README.md)). Du kan velge blant medlemmene av teamene. De gamle adressene https://sykepenger-red-team.ansatt.nav.no og https://sykepenger-red-team.intern.nav.no virker fortsatt.
+- **Valg av speilvakt:** På https://speilvakt.ansatt.nav.no velger du hvem som har speilvakt (se [frontend/](frontend/README.md)). Alle i teamkanalen #team-sas kan velges, både som fagperson og som teknolog. Nye i kanalen kan velges innen ti minutter. De gamle adressene https://sykepenger-red-team.ansatt.nav.no og https://sykepenger-red-team.intern.nav.no virker fortsatt.
 - **Slack:** Poster dagens speilvakt i kanalen til teamet hver morgen og oppdaterer Slack-gruppa for Speilvakt. Meldingene lenker til rutinen for Speilvakt på sas-whiteboard. Endres hvem som har vakt samme dag, poster appen på nytt. Nye meldinger postes mellom kl. 08 og 20, og de som har vakt, tagges bare på arbeidsdager mellom kl. 08 og 16. Ellers står navnene i meldingen. På helger og helligdager poster appen en morgenmelding uten speilvakt, så oversikten kommer likevel. Den tagger ingen og lar Slack-gruppa være i fred. På vaktdager der ingen er valgt, ber morgenmeldingen om at noen velger speilvakt, og tagger Slack-gruppa. Gruppa har da fortsatt de som hadde vakt sist, fordi en Slack-gruppe ikke kan være tom.
 - **Oversikt over vaktsaker:** Svarer i tråden under morgenmeldingen med en oversikt over åpne vaktsaker fra coachene i #helseytelser-saksbehandler, og oppdaterer den når som helst på døgnet. Et kort sammendrag med antall åpne saker og alderen på den eldste redigeres inn i selve morgenmeldingen, så de som har vakt, ikke blir tagget på nytt. Status leses fra emojiene, og hver gruppe viser den eldste vaktsaken først. Hastegraden (A, B eller C) leses fra valget i workflowen, og resten av meldingsteksten tas aldri med.
 
 ## Integrasjoner
 
-- **Leser** teamene og medlemmene fra en ConfigMap.
+- **Leser** hvem som kan ha speilvakt, fra medlemmene i #team-sas. Bots og deaktiverte brukere tas ikke med.
+- **Leser** medlemmene i #team-sas-sosialt og tagger to av dem i fredagstullet der.
+- Medlemslistene krever scopet `channels:read` (eller `groups:read` for private kanaler) og `users:read`.
 - **Lagrer** hvem som er valgt, i en GCP-bøtte.
 - **Leser** vaktsaker og emojier fra #helseytelser-saksbehandler i Slack.
 - **Sender** meldinger og oppdaterer brukergruppa i Slack.
@@ -27,12 +29,15 @@ Imaget heter `sp-sas-redteam` som repoet, men Nais-applikasjonen heter av histor
 I lang tid forsvant endringer av hvem som har speilvakt på en gitt dag, hver gang appen ble startet på nytt, for eksempel ved deploy. For å bøte på dette har vi implementert en enkel form for persistens.
 
 #### Hva lagres?
+
 Vi lagrer hvem som er valgt til å ha speilvakt per dag. Det er hele kalenderen: dager uten noe lagret har ingen på vakt.
 
 #### Hvordan lagrer vi det?
+
 Vi lagrer en json-struktur i en GCP-bucket. Vi lagrer _hele_ strukturen _hver_ gang det lages en overstyring. Vi leser opp strukturen hver gang applikasjonen starter.
 
 #### Pros and cons
+
 Vi risikerer at dagbestemmelse-strukturen blir veldig stor over tid, da vi tar var på alle bestemmelser som noensinne er gjort. Dette kan mitigeres ved at vi gjør en manuell redigering av json-strukturen på bøtta i GCP-konsollet.
 
 ~Vi implementerte en minste mulige endring, så kjernen av algoritmen er uendret.~
@@ -41,16 +46,19 @@ Vi erstattet idéen om overstyring med _dagbestemmelse_ som bare sier hvem som h
 
 Før rotasjonen ble fjernet, regnet appen ut hvem som hadde vakt på dager uten dagbestemmelse. De dagene er ikke lagret, så historikken før det har hull.
 
-Endrer vi hvem som står i ConfigMap-en, påvirker det ikke dagene som allerede er lagret.
+Navnet og Slack-ID-en lagres sammen med dagen, så dager som allerede er lagret, endres ikke når noen går inn i eller ut av kanalen.
 
-#### Alternativer 
+#### Alternativer
+
 - Skrive tilbake til Kubernetes ConfigMap. Dette ville vært en enda mindre endring, men det er ikke anbefalt å skrive til ConfigMap fra podden som bruker ConfigMap. 1) Den er ikke ment å skrives til, 2) det ryktes at podder restartes, når mappet oppdateres
 - SQLite. Dette ville likevel krevd en GCP bucket, men gitt oss en større mulighet for historikk. Det ville medført større kode-endring, og det ville blitt vanskeligere å gjøre off-line endringer via GCP-konsollet.
 - Redis. Vurdert og forkastet uten noen egentlige argumenter.
 - PostgreSQL. Ansett som overkill for dette.
 
 #### Henvendelser
+
 Spørsmål knyttet til koden eller prosjektet kan stilles som issues her på GitHub.
 
 #### For NAV-ansatte
+
 Interne henvendelser kan sendes via Slack i kanalen [#sykepenger-værsågod](https://nav-it.slack.com/archives/C019637N90X).

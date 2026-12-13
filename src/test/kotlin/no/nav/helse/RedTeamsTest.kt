@@ -7,13 +7,7 @@ import org.junit.jupiter.api.assertThrows
 import java.time.LocalDate
 
 internal class RedTeamsTest {
-    private val team: () -> Teams
-        get() = {
-            Teams(
-                TeamDto("Utvikling", genTeam("Sondre", "David", "Christian")),
-                TeamDto("Fag", genTeam("Morten", "Cecilie")),
-            )
-        }
+    private val team = { genTeam("Sondre", "David", "Christian", "Morten", "Cecilie") }
 
     @Test
     fun `ingen har speilvakt før noen er valgt`() {
@@ -41,18 +35,29 @@ internal class RedTeamsTest {
     }
 
     @Test
-    fun `override combined with updated team`() {
-        val members = mutableListOf("Per", "Pål", "Askeladden")
-        val redTeam = RedTeam { Teams(TeamDto("Fag", genTeam(*members.toTypedArray()))) }
-        val date = 4.januar()
+    fun `alle i kanalen kan velges i begge rollene`() {
+        val kalender = RedTeam(team)
+        kalender.override(listOf("Sondre"), "Fag", 3.januar())
+        kalender.override(listOf("Morten"), "Utvikling", 3.januar())
+        assertEquals(3.januar(dev = listOf("Morten"), fag = listOf("Sondre")), kalender.teamFor(3.januar()))
+    }
 
-        redTeam.override(listOf("Askeladden"), "Fag", date)
-        members.add(0, "Ny fagperson")
+    @Test
+    fun `kan ikke velge noen som ikke er i kanalen, eller en ukjent rolle`() {
+        val kalender = RedTeam(team)
+        assertThrows<IllegalArgumentException> { kalender.override(listOf("Sauron"), "Fag", 3.januar()) }
+        assertThrows<IllegalArgumentException> { kalender.override(listOf("Sondre"), "Spleiselaget", 3.januar()) }
+        assertEquals(3.januar(dev = emptyList(), fag = emptyList()), kalender.teamFor(3.januar()))
+    }
 
-        assertEquals(
-            Workday(4.januar(), listOf(Teams.DayTeam("Fag", listOf(Teams.RedTeamMember("Askeladden", "slackid-Askeladden", "Fag"))))),
-            redTeam.teamFor(date),
-        )
+    @Test
+    fun `dager som er lagret, beholdes når noen går ut av kanalen`() {
+        val personer = genTeam("Per", "Askeladden").toMutableList()
+        val redTeam = RedTeam { personer }
+        redTeam.override(listOf("Askeladden"), "Fag", 4.januar())
+        personer.removeIf { it.name == "Askeladden" }
+
+        assertEquals(4.januar(dev = emptyList(), fag = listOf("Askeladden")), redTeam.teamFor(4.januar()))
     }
 
     @Test

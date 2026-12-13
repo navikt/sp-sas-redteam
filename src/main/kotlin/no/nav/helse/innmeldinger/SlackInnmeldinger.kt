@@ -3,6 +3,7 @@ package no.nav.helse.innmeldinger
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.slack.api.Slack
+import no.nav.helse.slack.SlackWebApi
 import org.slf4j.LoggerFactory
 import tools.jackson.core.JsonParser
 import tools.jackson.databind.DeserializationContext
@@ -11,11 +12,6 @@ import tools.jackson.databind.annotation.JsonDeserialize
 import tools.jackson.module.kotlin.jacksonMapperBuilder
 import tools.jackson.module.kotlin.readValue
 import java.io.InputStream
-import java.net.URI
-import java.net.URLEncoder
-import java.net.http.HttpClient
-import java.net.http.HttpRequest
-import java.net.http.HttpResponse
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -34,7 +30,7 @@ class SlackInnmeldinger(
     clock: Clock = Clock.system(ZoneId.of("Europe/Oslo")),
 ) : Innmeldingskilde {
     private val logger = LoggerFactory.getLogger("red-team-innmeldinger")
-    private val http = HttpClient.newHttpClient()
+    private val api = SlackWebApi(token)
     private val navnecache = Navnecache(clock, ::slåOppNavn)
 
     private val arbeidsområde: String by lazy {
@@ -49,7 +45,7 @@ class SlackInnmeldinger(
         var cursor: String? = null
         do {
             val parametere = mapOf("channel" to kanal, "oldest" to oldest, "limit" to "200", "cursor" to cursor)
-            val svar = hent("conversations.history", parametere, ::tolkHistorikk)
+            val svar = api.hent("conversations.history", parametere, ::tolkHistorikk)
             if (!svar.ok) {
                 throw RuntimeException("Feil ved henting av innmeldinger fra Slack: ${svar.error} ${svar.needed.orEmpty()}")
             }
@@ -65,36 +61,12 @@ class SlackInnmeldinger(
     override fun navn(brukerId: String): String = navnecache.navn(brukerId) ?: "ukjent"
 
     private fun slåOppNavn(brukerId: String): String? {
-        val svar = hent("users.info", mapOf("user" to brukerId), ::tolkBruker)
+        val svar = api.hent("users.info", mapOf("user" to brukerId), ::tolkBruker)
         if (!svar.ok || svar.user == null) {
             logger.warn("Fant ikke navn på bruker i Slack: ${svar.error} ${svar.needed.orEmpty()}")
             return null
         }
         return svar.user.navn
-    }
-
-    // Svaret strømmes rett til Jackson, som hopper over feltene vi ikke har typer for.
-    private fun <T> hent(
-        metode: String,
-        parametere: Map<String, String?>,
-        tolk: (InputStream) -> T,
-    ): T {
-        val query =
-            parametere
-                .filterValues { it != null }
-                .map { (navn, verdi) -> "$navn=${URLEncoder.encode(verdi, Charsets.UTF_8)}" }
-                .joinToString("&")
-        val request =
-            HttpRequest
-                .newBuilder(URI("https://slack.com/api/$metode?$query"))
-                .header("Authorization", "Bearer $token")
-                .GET()
-                .build()
-        val respons = http.send(request, HttpResponse.BodyHandlers.ofInputStream())
-        return respons.body().use { body ->
-            if (respons.statusCode() != 200) throw RuntimeException("Slack svarte ${respons.statusCode()} på $metode")
-            tolk(body)
-        }
     }
 }
 
@@ -174,8 +146,11 @@ internal data class BrukerSvar(
         val name: String,
         @param:JsonProperty("real_name") val realName: String? = null,
         val profile: Profil? = null,
+        @param:JsonProperty("is_bot") val erBot: Boolean = false,
+        @param:JsonProperty("deleted") val erDeaktivert: Boolean = false,
     ) {
-        val navn get() = profile?.displayName?.takeIf { it.isNotBlank() } ?: realName?.takeIf { it.isNotBlank() } ?: name
+        val navn get() = profile?.displayName?.takeIf { it.isNotBlank() } ?: fulltNavn
+        val fulltNavn get() = realName?.takeIf { it.isNotBlank() } ?: name
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

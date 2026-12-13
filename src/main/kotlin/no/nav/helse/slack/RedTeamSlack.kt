@@ -3,12 +3,12 @@ package no.nav.helse.slack
 import com.slack.api.Slack
 import com.slack.api.model.Message
 import no.nav.helse.innmeldinger.SAMMENDRAGSMERKE
+import no.nav.helse.model.MemberDto
 import no.nav.helse.model.Workday
 import no.nav.helse.slack.RedTeamSlack.Companion.manglerSpeilvaktTekst
 import no.nav.helse.slack.RedTeamSlack.Companion.morgenmeldingUtenRedTeamTekst
 import no.nav.helse.slack.RedTeamSlack.Companion.morgenmeldingstekst
 import no.nav.helse.slack.RedTeamSlack.Companion.overrideTekst
-import no.nav.helse.teamDataFromFile
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatterBuilder
@@ -149,6 +149,8 @@ class RedTeamSlackClient(
     private val slackChannel: String,
     private val tullekanal: String,
     private val userGroup: String,
+    /** De som kan bli tagget i fredagstullet, altså medlemmene i [tullekanal] */
+    private val tullefolk: () -> List<MemberDto>,
 ) : RedTeamSlack {
     private val client: Slack get() = Slack.getInstance()
 
@@ -299,13 +301,9 @@ class RedTeamSlackClient(
     }
 
     override fun tullOgFjas() {
-        val kandidater =
-            tulleFolk.keys
-                .toList()
-                .shuffled()
-                .take(2)
-        siNoeTull(tulleMessages.shuffled().first()("<@${kandidater.last()}>"))
-        siNoeTull(memeMessages.shuffled().first()("<@${kandidater.first()}>"))
+        val kandidater = tullefolk().shuffled().take(2)
+        siNoeTull(tulleMessages.shuffled().first()("<@${kandidater.last().slackId}>"))
+        siNoeTull(memeMessages.shuffled().first()("<@${kandidater.first().slackId}>"))
     }
 
     private fun siNoeTull(fjas: String) {
@@ -337,11 +335,6 @@ class RedTeamSlackClient(
         fun morgenmeldingsmetadata(dato: LocalDate) = Message.Metadata(MORGENMELDING, mapOf("dato" to dato.toString()))
     }
 }
-
-private val tulleFolk =
-    teamDataFromFile()
-        .flatMap { it.members }
-        .associate { it.slackId to it.name }
 
 internal val tulleMessages: List<(person: String) -> String> =
     listOf(

@@ -3,11 +3,6 @@ export type Member = {
     slackId: string;
 };
 
-export type Team = {
-    name: string;
-    members: Member[];
-};
-
 export type DayTeam = {
     team: string;
     redteamMembers: Member[];
@@ -19,8 +14,9 @@ export type Day = {
     teams?: DayTeam[];
 };
 
+// Alle i teamkanalen kan velges i begge rollene.
 export type RedTeamCalendar = {
-    teams: Team[];
+    personer: Member[];
     days: Day[];
 };
 

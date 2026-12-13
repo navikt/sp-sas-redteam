@@ -3,10 +3,7 @@ package no.nav.helse
 import no.nav.helse.innmeldinger.Innmelding
 import no.nav.helse.innmeldinger.Innmeldingskilde
 import no.nav.helse.innmeldinger.Innmeldingsoversikt
-import no.nav.helse.model.MemberDto
 import no.nav.helse.model.RedTeam
-import no.nav.helse.model.TeamDto
-import no.nav.helse.model.Teams
 import no.nav.helse.model.Workday
 import java.time.Clock
 import java.time.Instant
@@ -22,12 +19,7 @@ open class AbstractRedTeamTest {
 
     /** Sondre og Morten har speilvakt alle arbeidsdager i 2022, hvis ikke [medSpeilvakt] er usann. */
     internal fun redTeam(medSpeilvakt: Boolean = true) =
-        RedTeam {
-            Teams(
-                TeamDto("Utvikling", genTeam("Sondre", "David", "Christian")),
-                TeamDto("Fag", genTeam("Morten", "Cecilie")),
-            )
-        }.apply {
+        RedTeam { genTeam("Sondre", "David", "Christian", "Morten", "Cecilie") }.apply {
             if (!medSpeilvakt) return@apply
             LocalDate.of(2022, 1, 1).datesUntil(LocalDate.of(2023, 1, 1)).forEach { dato ->
                 if (teamFor(dato) !is Workday) return@forEach
@@ -51,8 +43,6 @@ open class AbstractRedTeamTest {
 
         override fun navn(brukerId: String) = brukerId
     }
-
-    private fun genTeam(vararg names: String) = names.map { MemberDto(it, "slackid-$it") }
 
     protected fun testklokke(dato: LocalDate): Clock {
         val zone = ZoneId.of("Europe/Oslo")

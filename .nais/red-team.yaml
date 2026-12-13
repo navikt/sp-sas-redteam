@@ -25,9 +25,6 @@ spec:
     max: 1
   envFrom:
     - secret: slack-bot-user
-  filesFrom:
-    - configmap: red-team-data-v2
-      mountPath: /var/run/configmaps
   accessPolicy:
     outbound:
       external:

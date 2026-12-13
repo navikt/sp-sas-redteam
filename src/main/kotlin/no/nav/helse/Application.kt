@@ -26,7 +26,7 @@ import no.nav.helse.innmeldinger.Innmeldingsoversikt
 import no.nav.helse.innmeldinger.SlackInnmeldinger
 import no.nav.helse.model.Overstyring
 import no.nav.helse.model.RedTeam
-import no.nav.helse.model.Teams
+import no.nav.helse.slack.Kanalmedlemmer
 import no.nav.helse.slack.RedTeamSlackClient
 import no.nav.helse.slack.SlackUpdater
 import org.slf4j.LoggerFactory
@@ -43,7 +43,7 @@ import kotlin.time.Duration.Companion.seconds
 
 // Kanaler og grupper angis med ID, ikke navn. Det tåler at de får nytt navn, og conversations.history krever ID.
 
-// #team-sas
+// #team-sas. De som er med i kanalen, kan velges til speilvakt.
 private const val SLACK_CHANNEL = "C0ARHTFUJKU"
 
 // #team-sas-sosialt
@@ -70,12 +70,13 @@ suspend fun start() {
     val slackToken =
         System.getenv("SLACK_BOT_USER_OAUTH_TOKEN") ?: error("Could not find slack token in envvar: SLACK_BOT_USER_OAUTH_TOKEN")
     val bøtte = GCPBøtte()
-    val redTeam = setUpRedTeam()
+    val kanalmedlemmer = Kanalmedlemmer.fraSlack(slackToken, SLACK_CHANNEL)
+    val redTeam = RedTeam(kanalmedlemmer)
     redTeam.byttUtDagbestemmelserFraFastlager(bøtte.hentOverstyringer())
     val slackUpdater =
         SlackUpdater(
             Clock.system(ZoneId.of("Europe/Oslo")),
-            RedTeamSlackClient(slackToken, SLACK_CHANNEL, TULLEKANAL, SLACK_USER_GROUP),
+            RedTeamSlackClient(slackToken, SLACK_CHANNEL, TULLEKANAL, SLACK_USER_GROUP, Kanalmedlemmer.fraSlack(slackToken, TULLEKANAL)),
             redTeam,
             Innmeldingsoversikt(SlackInnmeldinger(slackToken, INNMELDINGSKANAL), INNMELDINGER_FRA),
         )
@@ -102,14 +103,6 @@ suspend fun start() {
         ktorServer.stop(gracePeriod, forcefulShutdownTimeout)
         logger.info("ktor shutdown complete: end of life. goodbye.")
     }
-}
-
-private fun setUpRedTeam(): RedTeam {
-    val teams = {
-        val teamData = teamDataFromFile()
-        Teams(*teamData.toTypedArray())
-    }
-    return RedTeam(teams)
 }
 
 fun ktor(mediator: RedteamMediator) =

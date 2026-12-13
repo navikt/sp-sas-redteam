@@ -1,18 +1,21 @@
 package no.nav.helse.model
 
 import no.nav.helse.mapper
-import no.nav.helse.model.Teams.*
+import no.nav.helse.model.Teams.DayTeam
+import no.nav.helse.model.Teams.RedTeamMember
 import tools.jackson.databind.JsonNode
 import tools.jackson.module.kotlin.jacksonObjectMapper
 import java.time.DayOfWeek.SATURDAY
 import java.time.DayOfWeek.SUNDAY
 import java.time.LocalDate
 
-/** Hvem som har speilvakt, er bare det noen har valgt for dagen. Dager uten valg har ingen på vakt. */
+/**
+ * Hvem som har speilvakt, er bare det noen har valgt for dagen. Dager uten valg har ingen på vakt.
+ * [personer] er dem som kan velges, i begge rollene.
+ */
 class RedTeam(
-    private val getTeam: () -> Teams,
+    private val personer: () -> List<MemberDto>,
 ) {
-    private val team get() = getTeam()
     private val dagbestemmelser = mutableMapOf<LocalDate, MutableList<RedTeamMember>>()
     private val weekend = listOf(SATURDAY, SUNDAY)
 
@@ -22,7 +25,7 @@ class RedTeam(
         val valgte = dagbestemmelser[date].orEmpty()
         return Workday(
             date,
-            team.groups().map { group -> DayTeam(group.name, valgte.filter { it.team == group.name }) }.sortedBy { it.team },
+            roller.map { rolle -> DayTeam(rolle, valgte.filter { it.team == rolle }) },
         )
     }
 
@@ -33,7 +36,13 @@ class RedTeam(
     ) {
         validateDate(date)
         require(redteamNavn.isNotEmpty()) { TOM_SPEILVAKT }
-        val redteamMembers = team.somRedTeamMembers(redteamNavn)
+        require(teamnavn in roller) { "Ukjent rolle: $teamnavn" }
+        val kandidater = personer()
+        val redteamMembers =
+            redteamNavn.map { navn ->
+                val person = kandidater.find { it.name == navn } ?: throw IllegalArgumentException("$navn er ikke med i teamkanalen")
+                RedTeamMember(person.name, person.slackId, teamnavn)
+            }
         bestemDag(date, teamnavn, redteamMembers)
     }
 
@@ -44,7 +53,7 @@ class RedTeam(
                 .datesUntil(span.second)
                 .map { teamFor(it) }
                 .toList() + teamFor(span.second)
-        return RedTeamCalendarDto(team.groups(), redTeams)
+        return RedTeamCalendarDto(personer(), redTeams)
     }
 
     private fun bestemDag(
@@ -100,7 +109,7 @@ data class Overstyring(
 )
 
 data class RedTeamCalendarDto(
-    val teams: List<TeamDto>,
+    val personer: List<MemberDto>,
     val days: List<Day>,
 ) {
     fun json(): String = mapper.writeValueAsString(this)

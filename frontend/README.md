@@ -16,8 +16,8 @@ Lokalt serverer Ktor de ferdigbygde filene på samme måte som i prod:
 
 1. Bygg frontenden med `pnpm install` og `pnpm run build` i `frontend/`.
 2. Start `LocalApp.kt` (i `src/test/kotlin`) fra IntelliJ, eller med `./gradlew kjorLokalt` på rota av repoet. Gradle kopierer `dist/` inn som
-   ressurser før appen starter. Appen kjører uten Slack og GCP-bøtte, og leser teamdata fra
-   `src/test/resources/test-team-data.json`.
+   ressurser før appen starter. Appen kjører uten Slack og GCP-bøtte, og personene som kan
+   velges, er oppdiktet.
 3. Åpne `http://localhost:8080`.
 
 Har du endret frontenden, kjører du `pnpm run build` og starter `LocalApp.kt` på nytt.
