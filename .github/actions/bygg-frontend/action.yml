@@ -29,6 +29,16 @@ runs:
         NODE_AUTH_TOKEN: ${{ inputs.npm-auth-token }}
       run: pnpm install --frozen-lockfile
 
+    - name: pnpm run lint
+      shell: bash
+      working-directory: frontend
+      run: pnpm run lint
+
+    - name: pnpm run tsc
+      shell: bash
+      working-directory: frontend
+      run: pnpm run tsc
+
     - name: pnpm run build
       shell: bash
       working-directory: frontend
