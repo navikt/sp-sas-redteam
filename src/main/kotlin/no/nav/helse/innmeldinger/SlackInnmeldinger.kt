@@ -16,7 +16,10 @@ import java.net.URLEncoder
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 
 /**
  * Leser innmeldinger fra en Slack-kanal. Krever scopet groups:history (privat kanal),
@@ -28,10 +31,11 @@ import java.time.Instant
 class SlackInnmeldinger(
     private val token: String,
     private val kanal: String,
+    clock: Clock = Clock.system(ZoneId.of("Europe/Oslo")),
 ) : Innmeldingskilde {
     private val logger = LoggerFactory.getLogger("red-team-innmeldinger")
     private val http = HttpClient.newHttpClient()
-    private val navnecache = mutableMapOf<String, String>()
+    private val navnecache = Navnecache(clock, ::slåOppNavn)
 
     private val arbeidsområde: String by lazy {
         val svar = Slack.getInstance().methods(token).authTest { it }
@@ -40,7 +44,6 @@ class SlackInnmeldinger(
     }
 
     override fun hentInnmeldinger(fra: Instant): List<Innmelding> {
-        navnecache.clear()
         val oldest = fra.epochSecond.toString()
         val meldinger = mutableListOf<SlackMelding>()
         var cursor: String? = null
@@ -59,15 +62,16 @@ class SlackInnmeldinger(
 
     override fun permalenke(innmelding: Innmelding) = "$arbeidsområde/archives/$kanal/p${innmelding.ts.replace(".", "")}"
 
-    override fun navn(brukerId: String): String =
-        navnecache.getOrPut(brukerId) {
-            val svar = hent("users.info", mapOf("user" to brukerId), ::tolkBruker)
-            if (!svar.ok || svar.user == null) {
-                logger.warn("Fant ikke navn på bruker i Slack: ${svar.error} ${svar.needed.orEmpty()}")
-                return@getOrPut "ukjent"
-            }
-            svar.user.navn
+    override fun navn(brukerId: String): String = navnecache.navn(brukerId) ?: "ukjent"
+
+    private fun slåOppNavn(brukerId: String): String? {
+        val svar = hent("users.info", mapOf("user" to brukerId), ::tolkBruker)
+        if (!svar.ok || svar.user == null) {
+            logger.warn("Fant ikke navn på bruker i Slack: ${svar.error} ${svar.needed.orEmpty()}")
+            return null
         }
+        return svar.user.navn
+    }
 
     // Svaret strømmes rett til Jackson, som hopper over feltene vi ikke har typer for.
     private fun <T> hent(
@@ -91,6 +95,27 @@ class SlackInnmeldinger(
             if (respons.statusCode() != 200) throw RuntimeException("Slack svarte ${respons.statusCode()} på $metode")
             tolk(body)
         }
+    }
+}
+
+/**
+ * Husker navnene til og med dagen de ble slått opp, så et nytt visningsnavn i Slack
+ * blir med fra neste dag. Mislykkede oppslag huskes ikke og prøves igjen neste gang.
+ */
+internal class Navnecache(
+    private val clock: Clock,
+    private val oppslag: (String) -> String?,
+) {
+    private val navn = mutableMapOf<String, String>()
+    private var dato: LocalDate? = null
+
+    fun navn(brukerId: String): String? {
+        val idag = LocalDate.now(clock)
+        if (idag != dato) {
+            navn.clear()
+            dato = idag
+        }
+        return navn[brukerId] ?: oppslag(brukerId)?.also { navn[brukerId] = it }
     }
 }
 
