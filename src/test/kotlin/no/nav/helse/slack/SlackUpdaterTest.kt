@@ -298,7 +298,7 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
                 ":technologist: <@slackid-Sondre> (Teknolog)",
                 ":inbox_tray: *1 åpen vaktsak:* 1 ikke tatt. Den er 1 arbeidsdag gammel.",
                 ":hammer_and_wrench: <https://speilvakt.ansatt.nav.no|Endre speilvakt> · " +
-                    ":book: <https://sas-whiteboard.ansatt.nav.no/speilvakta.html|Rutinen for speilvakt>",
+                    ":book: <https://sas-whiteboard.ansatt.nav.no/speilvakt.html|Rutinen for speilvakt>",
             ),
             slack.morgenmeldingsoppdateringer
                 .last()

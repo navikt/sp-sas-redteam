@@ -96,7 +96,7 @@ interface RedTeamSlack {
 
         fun Workday.tekst(tagg: Boolean) = if (tagg) toPostText() else toNameText()
 
-        private const val RUTINE = ":book: <https://sas-whiteboard.ansatt.nav.no/speilvakta.html|Rutinen for speilvakt>"
+        private const val RUTINE = ":book: <https://sas-whiteboard.ansatt.nav.no/speilvakt.html|Rutinen for speilvakt>"
         private const val LENKER = ":hammer_and_wrench: <https://speilvakt.ansatt.nav.no|Endre speilvakt> · $RUTINE"
         private val formatter =
             DateTimeFormatterBuilder()

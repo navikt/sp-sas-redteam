@@ -49,7 +49,7 @@ private const val SLACK_CHANNEL = "C0ARHTFUJKU"
 // #team-sas-sosialt
 private const val TULLEKANAL = "C0ASC83FSEL"
 
-// @redteam
+// @speilvakt
 private const val SLACK_USER_GROUP = "S010U3KQ8LQ"
 
 // #helseytelser-saksbehandler
