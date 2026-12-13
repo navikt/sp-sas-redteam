@@ -1,29 +1,33 @@
-# Red team
+# Speilvakt
 
-Holder styr på red team-ordningen i Team SAS, slik at både de som er i rotasjonen og de som trenger red team, vet hvem som er på vakt hvilken dag.
+Holder styr på Speilvakt i Team SAS, slik at både de som har vakt og de som trenger hjelp, vet hvem som er på vakt hvilken dag. Speilvakt het tidligere red team, og koden bruker fortsatt det navnet.
 
 Imaget heter `sp-sas-redteam` som repoet, men Nais-applikasjonen heter av historiske grunner `red-team` og ikke `sp-sas-redteam`.
 
 ## Hva appen gjør
 
-- **Kalender:** Regner ut hvem som har red team hver arbeidsdag, ut fra teamene og medlemmene. Helger og helligdager hoppes over.
-- **Overstyring:** På https://sykepenger-red-team.ansatt.nav.no og https://sykepenger-red-team.intern.nav.no kan du se og overstyre hvem som har red team (se [frontend/](frontend/README.md)).
-- **Slack:** Poster dagens red team i kanalen til teamet hver morgen og oppdaterer Slack-gruppa for red team. Meldingene lenker til rutinen for red team på sas-whiteboard. Endres red team for samme dag, poster appen på nytt. Nye meldinger postes mellom kl. 08 og 20, og red team tagges bare på arbeidsdager mellom kl. 08 og 16. Ellers står navnene i meldingen. På helger og helligdager poster appen en morgenmelding uten red team, så oversikten kommer likevel. Den tagger ingen og lar Slack-gruppa være i fred.
-- **Oversikt over innmeldinger:** Svarer i tråden under morgenmeldingen med en oversikt over åpne saker i #helseytelser-saksbehandler, og oppdaterer den når som helst på døgnet. Status leses fra emojiene. Hastegraden (A, B eller C) leses fra valget i workflowen, og resten av meldingsteksten tas aldri med.
+- **Kalender:** Viser hvem som har speilvakt hver arbeidsdag. Det er bare de som er valgt for dagen. Dager der ingen er valgt, har ingen på vakt. En speilvakt kan ikke lagres tom, så du bytter personer i stedet for å fjerne alle. Helger og helligdager hoppes over.
+- **Valg av speilvakt:** På https://speilvakt.ansatt.nav.no velger du hvem som har speilvakt (se [frontend/](frontend/README.md)). Du kan velge blant medlemmene av teamene. De gamle adressene https://sykepenger-red-team.ansatt.nav.no og https://sykepenger-red-team.intern.nav.no virker fortsatt.
+- **Slack:** Poster dagens speilvakt i kanalen til teamet hver morgen og oppdaterer Slack-gruppa for Speilvakt. Meldingene lenker til rutinen for Speilvakt på sas-whiteboard. Endres hvem som har vakt samme dag, poster appen på nytt. Nye meldinger postes mellom kl. 08 og 20, og de som har vakt, tagges bare på arbeidsdager mellom kl. 08 og 16. Ellers står navnene i meldingen. På helger og helligdager poster appen en morgenmelding uten speilvakt, så oversikten kommer likevel. Den tagger ingen og lar Slack-gruppa være i fred. På vaktdager der ingen er valgt, ber morgenmeldingen om at noen velger speilvakt, og tagger Slack-gruppa. Gruppa har da fortsatt de som hadde vakt sist, fordi en Slack-gruppe ikke kan være tom.
+- **Oversikt over vaktsaker:** Svarer i tråden under morgenmeldingen med en oversikt over åpne vaktsaker fra coachene i #helseytelser-saksbehandler, og oppdaterer den når som helst på døgnet. Et kort sammendrag med antall åpne saker og alderen på den eldste redigeres inn i selve morgenmeldingen, så de som har vakt, ikke blir tagget på nytt. Status leses fra emojiene, og hver gruppe viser den eldste vaktsaken først. Hastegraden (A, B eller C) leses fra valget i workflowen, og resten av meldingsteksten tas aldri med.
 
 ## Integrasjoner
 
 - **Leser** teamene og medlemmene fra en ConfigMap.
-- **Lagrer** overstyringene i en GCP-bøtte.
-- **Leser** innmeldinger og emojier fra #helseytelser-saksbehandler i Slack.
+- **Lagrer** hvem som er valgt, i en GCP-bøtte.
+- **Leser** vaktsaker og emojier fra #helseytelser-saksbehandler i Slack.
 - **Sender** meldinger og oppdaterer brukergruppa i Slack.
+
+## Se meldingene lokalt
+
+`./gradlew forhandsvisInnmeldinger` lager morgenmeldingen og oversikten i tråden med oppdiktede saker. Du trenger ikke Slack-token. For hver melding skrives det ut en lenke til en lokal side i `build/forhandsvisning/`, som åpner meldingen i Block Kit Builder (krever innlogging i Slack). Der ser du den slik den ser ut i Slack.
 
 ## Persistens
 
-I lang tid har overstyringer av hvem som er på red team på en gitt dag forsvunnet hver gang applikasjonen restartes, f.eks ved oppdatering av kode. For å bøte på dette har vi implementert en enkel form for persistens.
+I lang tid forsvant endringer av hvem som har speilvakt på en gitt dag, hver gang appen ble startet på nytt, for eksempel ved deploy. For å bøte på dette har vi implementert en enkel form for persistens.
 
 #### Hva lagres?
-Vi lagrer hvem som har blitt manuelt satt til å være red-team per dag, men ikke den opprinnelige algoritmiske kalenderen.
+Vi lagrer hvem som er valgt til å ha speilvakt per dag. Det er hele kalenderen: dager uten noe lagret har ingen på vakt.
 
 #### Hvordan lagrer vi det?
 Vi lagrer en json-struktur i en GCP-bucket. Vi lagrer _hele_ strukturen _hver_ gang det lages en overstyring. Vi leser opp strukturen hver gang applikasjonen starter.
@@ -35,9 +39,9 @@ Vi risikerer at dagbestemmelse-strukturen blir veldig stor over tid, da vi tar v
 
 Vi erstattet idéen om overstyring med _dagbestemmelse_ som bare sier hvem som har ansvar hver dag, i stedet for å ta med oss hele kjeden av avløsinger. Vi tror ikke avløser-kjeden ga særlig verdi, og den medførte en del kompleksistet. Bl.a. gjorde den at hele overstyringsopplegget måtte skrives inn på nytt ved nye team-medlemmer.
 
-Selv om vi tar vare på alle dagbestemmelsene, kan vi likevel ikke si at vi har historikk, siden vi ikke sitter med den opprinnelige kalenderen.
+Før rotasjonen ble fjernet, regnet appen ut hvem som hadde vakt på dager uten dagbestemmelse. De dagene er ikke lagret, så historikken før det har hull.
 
-Vi mister alt vi tror vi vet om red-team, om vi endrer på team-samensetning, da kjernealgoritmen kalkurerer red-team on-the-fly. Det gjør litt vondt, og vi _kan_ vurdere en enda mer persistent persistens.
+Endrer vi hvem som står i ConfigMap-en, påvirker det ikke dagene som allerede er lagret.
 
 #### Alternativer 
 - Skrive tilbake til Kubernetes ConfigMap. Dette ville vært en enda mindre endring, men det er ikke anbefalt å skrive til ConfigMap fra podden som bruker ConfigMap. 1) Den er ikke ment å skrives til, 2) det ryktes at podder restartes, når mappet oppdateres

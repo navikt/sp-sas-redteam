@@ -35,12 +35,6 @@ class Teams(
         val team: String,
     )
 
-    internal fun teamAt(count: Int): List<DayTeam> =
-        groups.map { group ->
-            val member = group.members[count % group.members.size]
-            DayTeam(group.name, listOf(RedTeamMember(member.name, member.slackId, group.name)))
-        }
-
     internal fun somRedTeamMembers(navn: List<String>): List<RedTeamMember> =
         navn.map {
             val toGroup = groups.find { group -> it in group.members.names() } ?: throw IllegalArgumentException("to: $navn does not exist in a group")
@@ -49,8 +43,4 @@ class Teams(
         }
 
     fun groups() = groups.toList()
-
-    fun minLength() = groups.minOf { it.members.size }
-
-    fun maxLength() = groups.maxOf { it.members.size }
 }

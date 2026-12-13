@@ -14,7 +14,11 @@ internal class NavnecacheTest {
     fun `slår opp et navn én gang per dag`() {
         val navn = mutableListOf("Kari", "Kari Nordmann")
         val oppslag = mutableListOf<String>()
-        val cache = Navnecache(klokke) { oppslag += it; navn.removeFirst() }
+        val cache =
+            Navnecache(klokke) {
+                oppslag += it
+                navn.removeFirst()
+            }
 
         assertEquals("Kari", cache.navn("U1"))
         klokke += Duration.ofHours(6)

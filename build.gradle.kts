@@ -21,6 +21,23 @@ tasks.processResources {
     }
 }
 
+tasks.register<JavaExec>("kjorLokalt") {
+    description = "Starter appen på http://localhost:8080 uten Slack og GCP-bøtte, med frontenden fra frontend/dist."
+    group = "application"
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass = "no.nav.helse.LocalAppKt"
+    jvmArgs("-Duser.language=nb")
+}
+
+tasks.register<JavaExec>("forhandsvisInnmeldinger") {
+    description = "Skriver ut oversikten over innmeldinger med oppdiktede saker og en lenke til Block Kit Builder."
+    group = "application"
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass = "no.nav.helse.innmeldinger.ForhandsvisningKt"
+    // Samme språk som i imaget, så månedsnavnene blir norske
+    jvmArgs("-Duser.language=nb")
+}
+
 dependencies {
     implementation(libs.bundles.ktor.client)
     implementation(libs.bundles.ktor.server)

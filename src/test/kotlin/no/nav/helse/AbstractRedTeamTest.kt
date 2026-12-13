@@ -7,6 +7,7 @@ import no.nav.helse.model.MemberDto
 import no.nav.helse.model.RedTeam
 import no.nav.helse.model.TeamDto
 import no.nav.helse.model.Teams
+import no.nav.helse.model.Workday
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -19,16 +20,21 @@ import java.time.temporal.TemporalAmount
 open class AbstractRedTeamTest {
     protected open val START_DATE: LocalDate = LocalDate.of(2022, 1, 3)
 
-    internal fun redTeam() =
-        RedTeam(
-            START_DATE,
-            {
-                Teams(
-                    TeamDto("Utvikling", genTeam("Sondre", "David", "Christian")),
-                    TeamDto("Fag", genTeam("Morten", "Cecilie")),
-                )
-            },
-        )
+    /** Sondre og Morten har speilvakt alle arbeidsdager i 2022, hvis ikke [medSpeilvakt] er usann. */
+    internal fun redTeam(medSpeilvakt: Boolean = true) =
+        RedTeam {
+            Teams(
+                TeamDto("Utvikling", genTeam("Sondre", "David", "Christian")),
+                TeamDto("Fag", genTeam("Morten", "Cecilie")),
+            )
+        }.apply {
+            if (!medSpeilvakt) return@apply
+            LocalDate.of(2022, 1, 1).datesUntil(LocalDate.of(2023, 1, 1)).forEach { dato ->
+                if (teamFor(dato) !is Workday) return@forEach
+                override(listOf("Sondre"), "Utvikling", dato)
+                override(listOf("Morten"), "Fag", dato)
+            }
+        }
 
     internal fun lagInnmeldingsoversikt(kilde: Innmeldingskilde = FakeInnmeldingskilde()) = Innmeldingsoversikt(kilde, START_DATE)
 

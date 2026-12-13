@@ -2,8 +2,12 @@ package no.nav.helse.slack
 
 import com.slack.api.Slack
 import com.slack.api.model.Message
+import no.nav.helse.innmeldinger.SAMMENDRAGSMERKE
 import no.nav.helse.model.Workday
-import no.nav.helse.slack.RedTeamSlack.Companion.tekst
+import no.nav.helse.slack.RedTeamSlack.Companion.manglerSpeilvaktTekst
+import no.nav.helse.slack.RedTeamSlack.Companion.morgenmeldingUtenRedTeamTekst
+import no.nav.helse.slack.RedTeamSlack.Companion.morgenmeldingstekst
+import no.nav.helse.slack.RedTeamSlack.Companion.overrideTekst
 import no.nav.helse.teamDataFromFile
 import java.time.LocalDate
 import java.time.ZoneId
@@ -16,6 +20,8 @@ data class Morgenmelding(
     val ts: String,
     /** ts til oversikten i tråden, hvis den er postet */
     val innmeldingsoversiktTs: String?,
+    /** Teksten slik den ligger i Slack, med omtalene som allerede er der */
+    val tekst: String,
 )
 
 interface RedTeamSlack {
@@ -30,8 +36,17 @@ interface RedTeamSlack {
         tagg: Boolean,
     ): String
 
-    /** Morgenmeldingen på dager uten red team. @return ts til meldingen, slik at det kan svares i tråden */
-    fun postMorgenmeldingUtenRedTeam(dato: LocalDate): String
+    /**
+     * Morgenmeldingen på dager uten speilvakt.
+     * @param manglerVakt sann på vaktdager der ingen er valgt, så meldingen ber om at noen velger
+     * @param tagg tagger Slack-gruppa, som fortsatt har de som hadde vakt sist
+     * @return ts til meldingen, slik at det kan svares i tråden
+     */
+    fun postMorgenmeldingUtenRedTeam(
+        dato: LocalDate,
+        manglerVakt: Boolean = false,
+        tagg: Boolean = false,
+    ): String
 
     /** @return ts til oversikten, slik at den kan oppdateres */
     fun postInnmeldingsoversikt(
@@ -41,6 +56,13 @@ interface RedTeamSlack {
 
     fun oppdaterInnmeldingsoversikt(
         ts: String,
+        tekst: String,
+    )
+
+    /** Redigerer morgenmeldingen. Slack varsler ikke om omtaler ved redigering, så red team tagges ikke på nytt. */
+    fun oppdaterMorgenmelding(
+        ts: String,
+        dato: LocalDate,
         tekst: String,
     )
 
@@ -54,17 +76,71 @@ interface RedTeamSlack {
     fun updateRedTeamGroup(team: Workday)
 
     companion object {
-        fun Workday.toPostText() =
-            teams.joinToString("") { team ->
-                " - ${team.redteamMembers.joinToString { "<@${it.slackId}>" }} (${team.team})\n"
-            }
+        // Teamene heter Fag og Utvikling i ConfigMap-en og i de lagrede overstyringene, men vises med nye navn.
+        private val visningsnavn = mapOf("Fag" to "Fagperson", "Utvikling" to "Teknolog")
 
-        fun Workday.toNameText() =
-            teams.joinToString("") { team ->
-                " - ${team.redteamMembers.joinToString { it.name }} (${team.team})\n"
-            }
+        fun visningsnavn(team: String) = visningsnavn[team] ?: team
+
+        private val teamemoji = mapOf("Utvikling" to ":technologist:", "Fag" to ":books:")
+
+        private fun teamlinje(
+            team: String,
+            personer: String,
+        ) = "${teamemoji[team] ?: ":bust_in_silhouette:"} $personer (${visningsnavn(team)})\n"
+
+        private val Workday.teamMedVakt get() = teams.filter { it.redteamMembers.isNotEmpty() }
+
+        fun Workday.toPostText() = teamMedVakt.joinToString("") { team -> teamlinje(team.team, team.redteamMembers.joinToString { "<@${it.slackId}>" }) }
+
+        fun Workday.toNameText() = teamMedVakt.joinToString("") { team -> teamlinje(team.team, team.redteamMembers.joinToString { it.name }) }
 
         fun Workday.tekst(tagg: Boolean) = if (tagg) toPostText() else toNameText()
+
+        private const val RUTINE = ":book: <https://sas-whiteboard.ansatt.nav.no/speilvakta.html|Rutinen for speilvakt>"
+        private const val LENKER = ":hammer_and_wrench: <https://speilvakt.ansatt.nav.no|Endre speilvakt> · $RUTINE"
+        private val formatter =
+            DateTimeFormatterBuilder()
+                .appendText(ChronoField.DAY_OF_MONTH)
+                .appendLiteral(". ")
+                .appendText(ChronoField.MONTH_OF_YEAR)
+                .toFormatter(Locale.getDefault())
+
+        fun morgenmeldingstekst(
+            team: Workday,
+            tagg: Boolean,
+        ) = ":pilot: :small_airplane: Speilvakt ${team.date.format(formatter)}:\n" +
+            team.tekst(tagg) +
+            LENKER
+
+        fun morgenmeldingUtenRedTeamTekst(dato: LocalDate) = ":pilot: Ingen har speilvakt ${dato.format(formatter)}. Oversikten over vaktsaker ligger i tråden.\n$LENKER"
+
+        /** @param gruppe ID-en til Slack-gruppa som skal tagges, eller null for ikke å tagge */
+        fun manglerSpeilvaktTekst(
+            dato: LocalDate,
+            gruppe: String?,
+        ) = ":pilot: :warning: Ingen har speilvakt ${dato.format(formatter)}. " +
+            (gruppe?.let { "<!subteam^$it>, dere hadde vakt sist. " } ?: "") +
+            "Velg hvem som har vakt.\n$LENKER"
+
+        fun overrideTekst(
+            team: Workday,
+            tagg: Boolean,
+        ) = ":pilot: :small_airplane: Speilvakt ${team.date.format(formatter)} er endret :thanks:\n" +
+            team.tekst(tagg) +
+            LENKER
+
+        /**
+         * Setter sammendraget inn rett over lenkene på siste linje, eller bytter ut sammendraget
+         * som står der fra før. Resten av teksten, med omtalene, er urørt.
+         */
+        fun medSammendrag(
+            morgenmelding: String,
+            sammendrag: String,
+        ): String {
+            val linjer = morgenmelding.lines().filterNot { it.startsWith(SAMMENDRAGSMERKE) }
+            val førLenkene = (linjer.size - 1).coerceAtLeast(0)
+            return (linjer.take(førLenkene) + sammendrag + linjer.drop(førLenkene)).joinToString("\n")
+        }
     }
 }
 
@@ -108,24 +184,39 @@ class RedTeamSlackClient(
         return Morgenmelding(
             ts = morgenmelding.ts,
             innmeldingsoversiktTs = tråd.messages.firstOrNull { it.metadata?.eventType == INNMELDINGSOVERSIKT }?.ts,
+            tekst = morgenmelding.text,
         )
+    }
+
+    // Metadata sendes med på nytt, så morgenmeldingen fortsatt kan kjennes igjen etter redigering
+    override fun oppdaterMorgenmelding(
+        ts: String,
+        dato: LocalDate,
+        tekst: String,
+    ) {
+        val response =
+            client.methods(token).chatUpdate {
+                it
+                    .channel(slackChannel)
+                    .ts(ts)
+                    .text(tekst)
+                    .metadata(morgenmeldingsmetadata(dato))
+            }
+        if (!response.isOk) {
+            throw RuntimeException("Error occured when updating message on slack: ${response.error}")
+        }
     }
 
     override fun postRedTeam(
         team: Workday,
         tagg: Boolean,
     ): String {
-        val dateString = team.date.format(formatter)
         val response =
             client.methods(token).chatPostMessage {
                 it
                     .channel(slackChannel)
-                    .text(
-                        ":wave: :small_airplane: Red team for $dateString:\n" +
-                            team.tekst(tagg) +
-                            "Red team kan administreres på <https://sykepenger-red-team.ansatt.nav.no|sykepenger-red-team.ansatt.nav.no>\n" +
-                            RUTINE,
-                    ).metadata(Message.Metadata(MORGENMELDING, mapOf("dato" to team.date.toString())))
+                    .text(morgenmeldingstekst(team, tagg))
+                    .metadata(morgenmeldingsmetadata(team.date))
             }
 
         if (!response.isOk) {
@@ -134,13 +225,18 @@ class RedTeamSlackClient(
         return response.ts
     }
 
-    override fun postMorgenmeldingUtenRedTeam(dato: LocalDate): String {
+    override fun postMorgenmeldingUtenRedTeam(
+        dato: LocalDate,
+        manglerVakt: Boolean,
+        tagg: Boolean,
+    ): String {
+        val tekst = if (manglerVakt) manglerSpeilvaktTekst(dato, userGroup.takeIf { tagg }) else morgenmeldingUtenRedTeamTekst(dato)
         val response =
             client.methods(token).chatPostMessage {
                 it
                     .channel(slackChannel)
-                    .text(":wave: Ingen har red team ${dato.format(formatter)}. Oversikten over innmeldinger ligger i tråden.\n$RUTINE")
-                    .metadata(Message.Metadata(MORGENMELDING, mapOf("dato" to dato.toString())))
+                    .text(tekst)
+                    .metadata(morgenmeldingsmetadata(dato))
             }
         if (!response.isOk) {
             throw RuntimeException("Error occured when posting to slack: ${response.errors}")
@@ -190,17 +286,11 @@ class RedTeamSlackClient(
         team: Workday,
         tagg: Boolean,
     ) {
-        val dateString = team.date.format(formatter)
         val response =
             client.methods(token).chatPostMessage {
                 it
                     .channel(slackChannel)
-                    .text(
-                        ":wave: :small_airplane: Red team har blitt oppdatert for $dateString: :thanks: \n" +
-                            team.tekst(tagg) +
-                            "Red team kan administreres på <https://sykepenger-red-team.ansatt.nav.no|sykepenger-red-team.ansatt.nav.no>\n" +
-                            RUTINE,
-                    )
+                    .text(overrideTekst(team, tagg))
             }
 
         if (!response.isOk) {
@@ -241,15 +331,10 @@ class RedTeamSlackClient(
     private companion object {
         const val MORGENMELDING = "red_team_morgenmelding"
         const val INNMELDINGSOVERSIKT = "red_team_innmeldingsoversikt"
-        const val RUTINE = "Rutinen for red team: <https://sas-whiteboard.ansatt.nav.no/speilvakta.html|Speilvakta (forslag)>"
         val oslo: ZoneId = ZoneId.of("Europe/Oslo")
         val oversiktsmetadata = Message.Metadata(INNMELDINGSOVERSIKT, mapOf("innhold" to "innmeldingsoversikt"))
-        val formatter =
-            DateTimeFormatterBuilder()
-                .appendText(ChronoField.DAY_OF_MONTH)
-                .appendLiteral(". ")
-                .appendText(ChronoField.MONTH_OF_YEAR)
-                .toFormatter(Locale.getDefault())
+
+        fun morgenmeldingsmetadata(dato: LocalDate) = Message.Metadata(MORGENMELDING, mapOf("dato" to dato.toString()))
     }
 }
 
@@ -271,7 +356,7 @@ internal val tulleMessages: List<(person: String) -> String> =
         { ":wave: Morning $it! To sannheter og én løgn om deg. Vi gjetter i tråden :male-detective:" },
         { ":wave: Hei $it :jammin_squirtle: Hvilken sang har gått på repeat hos deg denne uka? Lenke i tråden, takk!" },
         { ":wave: Morning $it :pirate: Hva er ukas lille seier? Alt teller." },
-        { ":wave: Hei $it :small_airplane: Hva er det rareste du har fått spørsmål om som red team? Anonymiser gjerne :shushing_face:" },
+        { ":wave: Hei $it :small_airplane: Hva er det rareste du har fått spørsmål om som speilvakt? Anonymiser gjerne :shushing_face:" },
         { ":wave: God fredag $it :yum: Hva er det beste du har spist denne uka?" },
     )
 

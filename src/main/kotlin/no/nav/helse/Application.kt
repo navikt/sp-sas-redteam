@@ -54,6 +54,7 @@ private const val SLACK_USER_GROUP = "S010U3KQ8LQ"
 
 // #helseytelser-saksbehandler
 private const val INNMELDINGSKANAL = "C014X6VBFPV"
+
 // Midlertidig flyttet bakover for å rydde i gamle saker. Flyttes fram igjen etterpå.
 private val INNMELDINGER_FRA: LocalDate = LocalDate.of(2026, 10, 1)
 
@@ -108,7 +109,7 @@ private fun setUpRedTeam(): RedTeam {
         val teamData = teamDataFromFile()
         Teams(*teamData.toTypedArray())
     }
-    return RedTeam(LocalDate.of(2022, 6, 1), teams)
+    return RedTeam(teams)
 }
 
 fun ktor(mediator: RedteamMediator) =

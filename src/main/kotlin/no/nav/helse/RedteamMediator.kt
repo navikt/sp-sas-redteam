@@ -2,6 +2,7 @@ package no.nav.helse
 
 import no.nav.helse.model.Overstyring
 import no.nav.helse.model.RedTeam
+import no.nav.helse.model.TOM_SPEILVAKT
 import no.nav.helse.slack.SlackUpdater
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
@@ -16,6 +17,8 @@ open class RedteamMediator(
 
     fun override(overstyringer: List<Overstyring>) {
         logger.info("Overriding the following overstyringer: $overstyringer")
+        // Sjekkes før noe lagres, så en ugyldig endring ikke stopper midt i lista
+        require(overstyringer.all { it.redteamMembers.isNotEmpty() }) { TOM_SPEILVAKT }
         overstyringer.forEach { overstyring ->
             val dato = overstyring.date
             redTeam.override(overstyring.redteamMembers, overstyring.team, dato)

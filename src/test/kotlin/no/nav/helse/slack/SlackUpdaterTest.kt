@@ -4,11 +4,17 @@ import no.nav.helse.AbstractRedTeamTest
 import no.nav.helse.AbstractRedTeamTest.Companion.tidspunkt
 import no.nav.helse.innmeldinger.Innmelding
 import no.nav.helse.model.Workday
+import no.nav.helse.slack.RedTeamSlack.Companion.manglerSpeilvaktTekst
+import no.nav.helse.slack.RedTeamSlack.Companion.medSammendrag
+import no.nav.helse.slack.RedTeamSlack.Companion.morgenmeldingUtenRedTeamTekst
+import no.nav.helse.slack.RedTeamSlack.Companion.morgenmeldingstekst
 import no.nav.helse.slack.RedTeamSlack.Companion.toPostText
 import org.junit.jupiter.api.Test
 import java.time.Duration
 import java.time.LocalDate
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 internal class SlackUpdaterTest : AbstractRedTeamTest() {
     @Test
@@ -108,7 +114,7 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
     }
 
     @Test
-    fun `tagger bare red team mellom kl 8 og 16`() {
+    fun `tagger bare speilvakt mellom kl 8 og 16`() {
         val slack = FakeRedTeamSlack()
         val testklokke = MutableClock(tidspunkt(16, 27, 12))
         val updater = SlackUpdater(testklokke, slack, redTeam(), lagInnmeldingsoversikt())
@@ -208,7 +214,7 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
     }
 
     @Test
-    fun `poster oversikten hver dag, men tagger og oppdaterer gruppa bare på arbeidsdager`() {
+    fun `poster oversikten hver dag, men tagger og oppdaterer gruppa bare på arbeidsdager med speilvakt`() {
         val slack = FakeRedTeamSlack()
         val testklokke = MutableClock(tidspunkt(7, 23, 12))
         val updater = SlackUpdater(testklokke, slack, redTeam(), lagInnmeldingsoversikt())
@@ -228,6 +234,36 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
     }
 
     @Test
+    fun `tagger forrige speilvakt i morgenmeldingen og lar gruppa være når ingen har speilvakt`() {
+        val slack = FakeRedTeamSlack()
+        val updater = SlackUpdater(MutableClock(tidspunkt(8, 27, 12)), slack, redTeam(medSpeilvakt = false), lagInnmeldingsoversikt())
+
+        updater.update()
+
+        assertEquals(emptyList(), slack.postedeMorgenmeldinger)
+        assertEquals(listOf(DESEMBER_27), slack.morgenmeldingerUtenRedTeam)
+        assertEquals(listOf(true), slack.taggetManglerVakt)
+        assertEquals(0, slack.gruppeoppdateringer)
+        assertEquals(1, slack.oversikter.size)
+    }
+
+    @Test
+    fun `tagger ikke på fridager`() {
+        val slack = FakeRedTeamSlack()
+        SlackUpdater(MutableClock(tidspunkt(8, 24, 12)), slack, redTeam(), lagInnmeldingsoversikt()).update()
+
+        assertEquals(listOf(LocalDate.of(2022, 12, 24)), slack.morgenmeldingerUtenRedTeam)
+        assertEquals(emptyList(), slack.taggetManglerVakt)
+    }
+
+    @Test
+    fun `teksten tagger gruppa bare når den skal`() {
+        val dato = LocalDate.of(2022, 12, 27)
+        assertTrue(manglerSpeilvaktTekst(dato, "S1").contains("<!subteam^S1>"))
+        assertFalse(manglerSpeilvaktTekst(dato, null).contains("<!subteam"))
+    }
+
+    @Test
     fun `override på en fridag oppdaterer ikke gruppa`() {
         val slack = FakeRedTeamSlack()
         val updater = SlackUpdater(MutableClock(tidspunkt(10, 24, 12)), slack, redTeam(), lagInnmeldingsoversikt())
@@ -238,22 +274,66 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
     }
 
     @Test
+    fun `legger sammendraget inn i morgenmeldingen og oppdaterer det bare når tallene endres`() {
+        val slack = FakeRedTeamSlack()
+        val kilde = FakeInnmeldingskilde()
+        val oversikt = lagInnmeldingsoversikt(kilde)
+        val testklokke = MutableClock(tidspunkt(8, 27, 12))
+        val updater = SlackUpdater(testklokke, slack, redTeam(), oversikt)
+
+        updater.update()
+        updater.update()
+        updater.update()
+        kilde.innmeldinger = listOf(innmelding())
+        updater.update()
+        updater.update()
+
+        assertEquals(2, slack.morgenmeldingsoppdateringer.size)
+        assertEquals(slack.ts(DESEMBER_27), slack.morgenmeldingsoppdateringer.last().first)
+        // Taggene i lista står urørt, og sammendraget kommer rett over lenkene
+        assertEquals(
+            listOf(
+                ":pilot: :small_airplane: Speilvakt 27. December:",
+                ":books: <@slackid-Morten> (Fagperson)",
+                ":technologist: <@slackid-Sondre> (Teknolog)",
+                ":inbox_tray: *1 åpen vaktsak:* 1 ikke tatt. Den er 1 arbeidsdag gammel.",
+                ":hammer_and_wrench: <https://speilvakt.ansatt.nav.no|Endre speilvakt> · " +
+                    ":book: <https://sas-whiteboard.ansatt.nav.no/speilvakta.html|Rutinen for speilvakt>",
+            ),
+            slack.morgenmeldingsoppdateringer
+                .last()
+                .second
+                .lines(),
+        )
+    }
+
+    @Test
+    fun `setter sammendraget inn over lenkene, eller bytter ut det som står der`() {
+        val morgenmelding = "Speilvakt:\n:books: <@a> (Fagperson)\n:technologist: <@b> (Teknolog)\nLenker"
+        val medSammendrag = "Speilvakt:\n:books: <@a> (Fagperson)\n:technologist: <@b> (Teknolog)\n:inbox_tray: Ny\nLenker"
+
+        assertEquals(medSammendrag, medSammendrag(morgenmelding, ":inbox_tray: Ny"))
+        assertEquals(medSammendrag, medSammendrag(medSammendrag.replace("Ny", "Gammel"), ":inbox_tray: Ny"))
+        assertEquals("Ingen har speilvakt\n:inbox_tray: Ny\nLenker", medSammendrag("Ingen har speilvakt\nLenker", ":inbox_tray: Ny"))
+    }
+
+    @Test
     fun `lager riktig tekst for posting til slack`() {
         val dato = START_DATE.plusDays(2)
         val etRedTeam = redTeam()
 
         val førOverride =
             """
-                | - <@slackid-Morten> (Fag)
-                | - <@slackid-Christian> (Utvikling)
+                |:books: <@slackid-Morten> (Fagperson)
+                |:technologist: <@slackid-Sondre> (Teknolog)
                 |
             """.trimMargin()
         assertEquals(førOverride, (etRedTeam.teamFor(dato) as Workday).toPostText())
 
         val etterOverride =
             """
-                | - <@slackid-Morten> (Fag)
-                | - <@slackid-David>, <@slackid-Sondre> (Utvikling)
+                |:books: <@slackid-Morten> (Fagperson)
+                |:technologist: <@slackid-David>, <@slackid-Sondre> (Teknolog)
                 |
             """.trimMargin()
 
@@ -278,10 +358,12 @@ private class FakeRedTeamSlack(
     val morgenmeldingerUtenRedTeam = mutableListOf<LocalDate>()
     val taggetMorgenmelding = mutableListOf<Boolean>()
     val taggetOverride = mutableListOf<Boolean>()
+    val taggetManglerVakt = mutableListOf<Boolean>()
     var gruppeoppdateringer = 0
     var søkEtterMorgenmelding = 0
     val oversikter = mutableListOf<Pair<String, String>>()
     val oppdateringer = mutableListOf<Pair<String, String>>()
+    val morgenmeldingsoppdateringer = mutableListOf<Pair<String, String>>()
 
     fun ts(dato: LocalDate) = "ts-$dato"
 
@@ -301,13 +383,18 @@ private class FakeRedTeamSlack(
     ): String {
         postedeMorgenmeldinger += team.date
         taggetMorgenmelding += tagg
-        kanal[team.date] = Morgenmelding(ts(team.date), innmeldingsoversiktTs = null)
+        kanal[team.date] = Morgenmelding(ts(team.date), innmeldingsoversiktTs = null, tekst = morgenmeldingstekst(team, tagg))
         return ts(team.date)
     }
 
-    override fun postMorgenmeldingUtenRedTeam(dato: LocalDate): String {
+    override fun postMorgenmeldingUtenRedTeam(
+        dato: LocalDate,
+        manglerVakt: Boolean,
+        tagg: Boolean,
+    ): String {
         morgenmeldingerUtenRedTeam += dato
-        kanal[dato] = Morgenmelding(ts(dato), innmeldingsoversiktTs = null)
+        if (manglerVakt) taggetManglerVakt += tagg
+        kanal[dato] = Morgenmelding(ts(dato), innmeldingsoversiktTs = null, tekst = morgenmeldingUtenRedTeamTekst(dato))
         return ts(dato)
     }
 
@@ -327,6 +414,16 @@ private class FakeRedTeamSlack(
     ) {
         if (kanal.values.none { it.innmeldingsoversiktTs == ts }) throw RuntimeException("message_not_found")
         oppdateringer += ts to tekst
+    }
+
+    override fun oppdaterMorgenmelding(
+        ts: String,
+        dato: LocalDate,
+        tekst: String,
+    ) {
+        val melding = kanal[dato]?.takeIf { it.ts == ts } ?: throw RuntimeException("message_not_found")
+        morgenmeldingsoppdateringer += ts to tekst
+        kanal[dato] = melding.copy(tekst = tekst)
     }
 
     override fun postRedTeamOverride(

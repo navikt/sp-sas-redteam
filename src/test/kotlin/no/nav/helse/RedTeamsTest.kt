@@ -3,6 +3,7 @@ package no.nav.helse
 import no.nav.helse.model.*
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import java.time.LocalDate
 
 internal class RedTeamsTest {
@@ -13,101 +14,51 @@ internal class RedTeamsTest {
                 TeamDto("Fag", genTeam("Morten", "Cecilie")),
             )
         }
-    private val startDato = LocalDate.of(2022, 1, 1)
 
     @Test
-    fun teamAt() {
-        assertEquals(3.januar("Sondre", "Morten"), RedTeam(startDato, team).teamFor(3.januar()))
-    }
-
-    @Test
-    fun sequence() {
-        assertEquals(
-            listOf(
-                3.januar("Sondre", "Morten"),
-                4.januar("David", "Cecilie"),
-            ),
-            RedTeam(startDato, team).redTeamCalendar(3.januar() to 4.januar()).days,
-        )
+    fun `ingen har speilvakt før noen er valgt`() {
+        assertEquals(3.januar(dev = emptyList(), fag = emptyList()), RedTeam(team).teamFor(3.januar()))
+        assertEquals(false, (RedTeam(team).teamFor(3.januar()) as Workday).harSpeilvakt())
     }
 
     @Test
     fun override() {
-        val kalender = RedTeam(startDato, team)
+        val kalender = RedTeam(team)
         kalender.override(listOf("Cecilie"), "Fag", 3.januar())
-        assertEquals(3.januar("Sondre", "Cecilie"), kalender.teamFor(3.januar()))
+        assertEquals(3.januar(dev = emptyList(), fag = listOf("Cecilie")), kalender.teamFor(3.januar()))
         kalender.override(listOf("Morten"), "Fag", 3.januar())
-        assertEquals(3.januar("Sondre", "Morten"), kalender.teamFor(3.januar()))
-        kalender.override(listOf("David"), "Utvikling", 3.januar())
-        assertEquals(3.januar("David", "Morten"), kalender.teamFor(3.januar()))
-        assertEquals(4.januar("David", "Cecilie"), kalender.teamFor(4.januar()))
+        kalender.override(listOf("Sondre", "David"), "Utvikling", 3.januar())
+        assertEquals(3.januar(dev = listOf("Sondre", "David"), fag = listOf("Morten")), kalender.teamFor(3.januar()))
+        assertEquals(4.januar(dev = emptyList(), fag = emptyList()), kalender.teamFor(4.januar()))
     }
 
     @Test
-    fun `two developers from Utvikling via override`() {
-        val kalender = RedTeam(startDato, team)
-        kalender.override(listOf("Sondre", "David"), "Utvikling", 3.januar())
-        assertEquals(
-            Workday(
-                3.januar(),
-                listOf(
-                    Teams.DayTeam(
-                        team = "Fag",
-                        redteamMembers = listOf(Teams.RedTeamMember("Morten", "slackid-Morten", "Fag")),
-                    ),
-                    Teams.DayTeam(
-                        team = "Utvikling",
-                        redteamMembers =
-                            listOf(
-                                Teams.RedTeamMember("Sondre", "slackid-Sondre", "Utvikling"),
-                                Teams.RedTeamMember("David", "slackid-David", "Utvikling"),
-                            ),
-                    ),
-                ).sortedBy { it.team },
-            ),
-            kalender.teamFor(3.januar()),
-        )
+    fun `speilvakt kan ikke lagres tom`() {
+        val kalender = RedTeam(team)
+        kalender.override(listOf("Cecilie"), "Fag", 3.januar())
+        assertThrows<IllegalArgumentException> { kalender.override(emptyList(), "Fag", 3.januar()) }
+        assertEquals(3.januar(dev = emptyList(), fag = listOf("Cecilie")), kalender.teamFor(3.januar()))
     }
 
     @Test
     fun `override combined with updated team`() {
         val members = mutableListOf("Per", "Pål", "Askeladden")
-        val redTeam = RedTeam(startDato, { Teams(TeamDto("Fag", genTeam(*members.toTypedArray()))) })
+        val redTeam = RedTeam { Teams(TeamDto("Fag", genTeam(*members.toTypedArray()))) }
         val date = 4.januar()
-        assertEquals(
-            Workday(
-                4.januar(),
-                listOf(
-                    Teams.DayTeam(
-                        team = "Fag",
-                        redteamMembers = listOf(Teams.RedTeamMember("Pål", "slackid-Pål", "Fag")),
-                    ),
-                ),
-            ),
-            (redTeam.teamFor(date) as Workday),
-        )
 
         redTeam.override(listOf("Askeladden"), "Fag", date)
         members.add(0, "Ny fagperson")
 
         assertEquals(
-            Workday(
-                4.januar(),
-                listOf(
-                    Teams.DayTeam(
-                        team = "Fag",
-                        redteamMembers = listOf(Teams.RedTeamMember("Askeladden", "slackid-Askeladden", "Fag")),
-                    ),
-                ),
-            ),
-            (redTeam.teamFor(date) as Workday),
+            Workday(4.januar(), listOf(Teams.DayTeam("Fag", listOf(Teams.RedTeamMember("Askeladden", "slackid-Askeladden", "Fag"))))),
+            redTeam.teamFor(date),
         )
     }
 
     @Test
     fun `overrides for old team names from bucket are ignored, Fag override still applies`() {
         val overstyringsdag = LocalDate.of(2024, 1, 3)
-        val redTeam = RedTeam(startDato, team)
+        val redTeam = RedTeam(team)
 
         // Bucket contains overrides written when the three old teams existed
         val legacyOverrides =
@@ -129,9 +80,9 @@ internal class RedTeamsTest {
                 .redteamMembers
                 .map { it.name },
         )
-        // Utvikling has no override, falls back to natural rotation
+        // Utvikling has no override, so nobody from Utvikling is on duty
         assertEquals(
-            listOf("David"),
+            emptyList<String>(),
             dag.teams
                 .find { it.team == "Utvikling" }!!
                 .redteamMembers
@@ -143,22 +94,22 @@ internal class RedTeamsTest {
 
     @Test
     fun `no red-team on weekends`() {
-        val kalender = RedTeam(startDato, team)
+        val kalender = RedTeam(team)
         assertEquals(NonWorkday(2.januar()), kalender.teamFor(2.januar()))
     }
 
     @Test
     fun `no red-team on holidays`() {
-        val kalender = RedTeam(startDato, team)
+        val kalender = RedTeam(team)
         assertEquals(NonWorkday(1.januar()), kalender.teamFor(1.januar()))
     }
 
     @Test
     fun `skal kunne overstyre alt via én enkelt json fil`() {
-        val redTeam = RedTeam(startDato, team)
+        val redTeam = RedTeam(team)
         val team = redTeam.teamFor(LocalDate.of(2024, 1, 3))
         assertEquals(
-            listOf("David"),
+            emptyList<String>(),
             (team as Workday)
                 .teams
                 .find { it.team == "Utvikling" }!!
@@ -183,10 +134,10 @@ internal class RedTeamsTest {
     @Test
     fun `skal kunne bli overstyrt av den jsonen som den selv produserer`() {
         val overstyringsdag = LocalDate.of(2024, 1, 3)
-        val redTeamAlpha = RedTeam(startDato, team)
+        val redTeamAlpha = RedTeam(team)
         val teamAlpha = redTeamAlpha.teamFor(overstyringsdag) as Workday
         assertEquals(
-            listOf("David"),
+            emptyList<String>(),
             teamAlpha.teams
                 .find { it.team == "Utvikling" }!!
                 .redteamMembers
@@ -203,10 +154,10 @@ internal class RedTeamsTest {
                 .map { it.name },
         )
 
-        val redTeamBeta = RedTeam(startDato, team)
+        val redTeamBeta = RedTeam(team)
         val teamBeta = redTeamBeta.teamFor(overstyringsdag) as Workday
         assertEquals(
-            listOf("David"),
+            emptyList<String>(),
             teamBeta.teams
                 .find { it.team == "Utvikling" }!!
                 .redteamMembers
@@ -229,22 +180,18 @@ internal class RedTeamsTest {
     }
 
     private fun Int.januar(
-        dev: String,
-        fag: String,
+        dev: List<String>,
+        fag: List<String>,
     ) = Workday(
         date = LocalDate.of(2022, 1, this),
         teams =
             listOf(
-                Teams.DayTeam(
-                    team = "Fag",
-                    redteamMembers = listOf(Teams.RedTeamMember(name = fag, slackId = "slackid-$fag", team = "Fag")),
-                ),
-                Teams.DayTeam(
-                    team = "Utvikling",
-                    redteamMembers = listOf(Teams.RedTeamMember(name = dev, slackId = "slackid-$dev", team = "Utvikling")),
-                ),
-            ).sortedBy { it.team },
+                Teams.DayTeam("Fag", fag.map { Teams.RedTeamMember(name = it, slackId = "slackid-$it", team = "Fag") }),
+                Teams.DayTeam("Utvikling", dev.map { Teams.RedTeamMember(name = it, slackId = "slackid-$it", team = "Utvikling") }),
+            ),
     )
 
     private fun Int.januar() = LocalDate.of(2022, 1, this)
 }
+
+internal fun genTeam(vararg names: String) = names.map { MemberDto(it, "slackid-$it") }

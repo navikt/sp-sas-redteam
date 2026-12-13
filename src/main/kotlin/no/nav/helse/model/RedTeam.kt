@@ -8,9 +8,8 @@ import java.time.DayOfWeek.SATURDAY
 import java.time.DayOfWeek.SUNDAY
 import java.time.LocalDate
 
+/** Hvem som har speilvakt, er bare det noen har valgt for dagen. Dager uten valg har ingen på vakt. */
 class RedTeam(
-    /** brukes _kun_ til å generere utkast til red-team. Sikrer en slags determinisme */
-    private var seedDate: LocalDate,
     private val getTeam: () -> Teams,
 ) {
     private val team get() = getTeam()
@@ -20,7 +19,11 @@ class RedTeam(
     fun teamFor(date: LocalDate): Day {
         if (erHelligdag(date)) return NonWorkday(date)
         if (date.dayOfWeek in weekend) return NonWorkday(date)
-        return Workday(date, team.teamAt(antallArbeidsdagerFraSeed(date)).leggPåDagbestemmelser(date).sortedBy { it.team })
+        val valgte = dagbestemmelser[date].orEmpty()
+        return Workday(
+            date,
+            team.groups().map { group -> DayTeam(group.name, valgte.filter { it.team == group.name }) }.sortedBy { it.team },
+        )
     }
 
     fun override(
@@ -29,6 +32,7 @@ class RedTeam(
         date: LocalDate,
     ) {
         validateDate(date)
+        require(redteamNavn.isNotEmpty()) { TOM_SPEILVAKT }
         val redteamMembers = team.somRedTeamMembers(redteamNavn)
         bestemDag(date, teamnavn, redteamMembers)
     }
@@ -61,26 +65,6 @@ class RedTeam(
         require(teamFor(date) is Workday) { "Trying to override red team for a non-workday: $date" }
     }
 
-    private fun antallArbeidsdagerFraSeed(date: LocalDate) =
-        seedDate
-            .datesUntil(date)
-            .filter { it.dayOfWeek !in weekend }
-            .filter { !erHelligdag(it) }
-            .count()
-            .toInt()
-
-    private fun List<DayTeam>.leggPåDagbestemmelser(date: LocalDate): List<DayTeam> {
-        val dagoverstyringer = dagbestemmelser[date] ?: emptyList()
-        return this.map { dayTeam ->
-            val teamoverstyringer = dagoverstyringer.filter { it.team == dayTeam.team }.map { RedTeamMember(it.name, it.slackId, it.team) }
-            if (teamoverstyringer.isNotEmpty()) {
-                DayTeam(dayTeam.team, teamoverstyringer)
-            } else {
-                dayTeam
-            }
-        }
-    }
-
     fun dagbestemmelserSomJson() = jacksonObjectMapper().writerWithDefaultPrettyPrinter().writeValueAsString(dagbestemmelser)
 
     fun byttUtDagbestemmelserFraFastlager(overridesFraBøtta: String) {
@@ -107,6 +91,8 @@ class RedTeam(
     }
 }
 
+internal const val TOM_SPEILVAKT = "Velg minst én person som har speilvakt"
+
 data class Overstyring(
     val date: LocalDate,
     val team: String,
@@ -127,7 +113,9 @@ interface Day {
 data class Workday(
     val date: LocalDate,
     val teams: List<DayTeam>,
-) : Day
+) : Day {
+    fun harSpeilvakt() = teams.any { it.redteamMembers.isNotEmpty() }
+}
 
 data class NonWorkday(
     val date: LocalDate,
