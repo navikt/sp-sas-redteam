@@ -32,11 +32,11 @@ permissions:
 jobs:
   bygg-og-test:
     name: Bygg og test
-    uses: navikt/sykepenger-github-workflows/.github/workflows/bygg-og-test-med-gradle.yml@47784a8baa4d31b365ea698ed331078136b80818 # v1.0.16
+    uses: navikt/sp-github-workflows/.github/workflows/bygg-og-test-med-gradle.yml@47784a8baa4d31b365ea698ed331078136b80818 # v1.0.16
     permissions:
       contents: read
 
-  # Inlinet fra bygg-image-med-jib.yml i sykepenger-github-workflows, fordi frontenden må bygges med pnpm før jib
+  # Inlinet fra bygg-image-med-jib.yml i sp-github-workflows, fordi frontenden må bygges med pnpm før jib
   bygg-image:
     name: Bygg image
     needs: bygg-og-test
@@ -104,7 +104,7 @@ jobs:
   deploy-prod:
     name: Deploy til prod
     needs: bygg-image
-    uses: navikt/sykepenger-github-workflows/.github/workflows/deploy-v2.yml@47784a8baa4d31b365ea698ed331078136b80818 # v1.0.16
+    uses: navikt/sp-github-workflows/.github/workflows/deploy-v2.yml@47784a8baa4d31b365ea698ed331078136b80818 # v1.0.16
     with:
       manifest: .nais/red-team.yaml
       environment: prod-gcp

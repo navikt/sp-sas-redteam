@@ -1,5 +1,3 @@
-group = "no.nav.helse"
-
 plugins {
     alias(libs.plugins.sykepenger.deployable)
 }

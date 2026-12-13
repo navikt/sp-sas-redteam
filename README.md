@@ -2,6 +2,8 @@
 
 Holder styr på red team-ordningen i Team SAS, slik at både de som er i rotasjonen og de som trenger red team, vet hvem som er på vakt hvilken dag.
 
+Imaget heter `sp-sas-redteam` som repoet, men Nais-applikasjonen heter av historiske grunner `red-team` og ikke `sp-sas-redteam`.
+
 ## Hva appen gjør
 
 - **Kalender:** Regner ut hvem som har red team hver arbeidsdag, ut fra teamene og medlemmene. Helger og helligdager hoppes over.

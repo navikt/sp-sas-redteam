@@ -1,6 +1,6 @@
 [versions]
 slackApi = "1.57.0"
-sykepengerGradlePlugins = "20261209.1504"
+sykepengerGradlePlugins = "20261213.0949"
 
 [libraries]
 ktor-client-cio = { module = "io.ktor:ktor-client-cio" }
@@ -40,4 +40,4 @@ ktor-server = [
 ]
 
 [plugins]
-sykepenger-deployable = { id = "no.nav.sykepenger.deployable", version.ref = "sykepengerGradlePlugins" }
+sykepenger-deployable = { id = "no.nav.sykepenger.gradle-plugins.deployable", version.ref = "sykepengerGradlePlugins" }
