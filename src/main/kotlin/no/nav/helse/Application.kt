@@ -54,7 +54,8 @@ private const val SLACK_USER_GROUP = "S010U3KQ8LQ"
 
 // #helseytelser-saksbehandler
 private const val INNMELDINGSKANAL = "C014X6VBFPV"
-private val INNMELDINGER_FRA: LocalDate = LocalDate.of(2026, 11, 9)
+// Midlertidig flyttet bakover for å rydde i gamle saker. Flyttes fram igjen etterpå.
+private val INNMELDINGER_FRA: LocalDate = LocalDate.of(2026, 10, 1)
 
 internal val mapper =
     jacksonMapperBuilder()
