@@ -61,6 +61,11 @@ function lagRader(days: Day[]): Rad[] {
     });
 }
 
+// Samme rekkefølge som personlista, som backend sorterer med norsk Collator
+function alfabetisk(medlemmer: string[]): string[] {
+    return medlemmer.toSorted((a, b) => a.localeCompare(b, 'nb'));
+}
+
 function sammeMedlemmer(a: string[], b: string[]): boolean {
     return a.length === b.length && a.every((it) => b.includes(it));
 }
@@ -133,7 +138,7 @@ function App() {
 
     function valgteMedlemmer(day: Day): string[] {
         const overstyring = overstyringer.find((it) => it.date === day.date);
-        return overstyring?.speilvakt ?? (day.speilvakt ?? []).map((member) => member.name);
+        return alfabetisk(overstyring?.speilvakt ?? (day.speilvakt ?? []).map((member) => member.name));
     }
 
     function erEndring(overstyring: Overstyring): boolean {
@@ -159,7 +164,7 @@ function App() {
 
     function velg(day: Day, medlem: string, erValgt: boolean) {
         const forrige = valgteMedlemmer(day);
-        const speilvakt = erValgt ? [...forrige, medlem] : forrige.filter((it) => it !== medlem);
+        const speilvakt = erValgt ? alfabetisk([...forrige, medlem]) : forrige.filter((it) => it !== medlem);
         setOverstyringer([...overstyringer.filter((it) => it.date !== day.date), { date: day.date, speilvakt }]);
     }
 
