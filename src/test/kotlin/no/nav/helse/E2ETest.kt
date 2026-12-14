@@ -40,8 +40,8 @@ internal class E2ETest {
     private suspend fun ApplicationTestBuilder.speilvakt(dato: String) =
         jacksonObjectMapper()
             .readTree(client.get("/red-team").bodyAsText())["days"]
-            .single { it["date"].asString() == dato }["teams"]
-            .flatMap { it["redteamMembers"] }
+            .single { it["date"].asString() == dato }["speilvakt"]
+            .values()
             .map { it["name"].asString() }
             .toSet()
 
@@ -54,8 +54,8 @@ internal class E2ETest {
                 client.post("/red-team") {
                     contentType(ContentType.Application.Json)
                     setBody(
-                        """[{"date": "2025-01-07", "team": "Fag", "redteamMembers": ["Margrethe"]},
-                           {"date": "2025-01-08", "team": "Fag", "redteamMembers": []}]""",
+                        """[{"date": "2025-01-07", "speilvakt": ["Margrethe"]},
+                           {"date": "2025-01-08", "speilvakt": []}]""",
                     )
                 }
 
@@ -85,24 +85,16 @@ internal class E2ETest {
         [
           {
             "date": "2025-01-07",
-            "team": "Utvikling",
-            "redteamMembers": [
+            "speilvakt": [
+              "Margrethe",
               "Håkon",
               "Amalie",
               "Elias"
             ]
           },
           {
-            "date": "2025-01-07",
-            "team": "Fag",
-            "redteamMembers": [
-              "Margrethe"
-            ]
-          },
-          {
             "date": "2025-01-08",
-            "team": "Utvikling",
-            "redteamMembers": [
+            "speilvakt": [
               "Håkon"
             ]
           }

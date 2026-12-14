@@ -18,7 +18,7 @@ internal class RedteamMediatorTest : AbstractRedTeamTest() {
                 slackUpdater = SlackUpdater(testklokke(START_DATE), slackClient, redTeam(), lagInnmeldingsoversikt()),
                 redTeam = redTeam(),
             )
-        mediator.override(listOf(Overstyring(START_DATE, "Utvikling", listOf("Sondre"))))
+        mediator.override(listOf(Overstyring(START_DATE, listOf("Sondre"))))
         verify { slackClient.updateRedTeamGroup(any()) }
     }
 
@@ -32,7 +32,7 @@ internal class RedteamMediatorTest : AbstractRedTeamTest() {
                 slackUpdater = SlackUpdater(testklokke(START_DATE), slackClient, redTeam(), lagInnmeldingsoversikt()),
                 redTeam = redTeam(),
             )
-        mediator.override(listOf(Overstyring(START_DATE.plusDays(1), "Utvikling", listOf("Sondre"))))
+        mediator.override(listOf(Overstyring(START_DATE.plusDays(1), listOf("Sondre"))))
         verify(exactly = 0) { slackClient.updateRedTeamGroup(any()) }
     }
 
@@ -44,8 +44,8 @@ internal class RedteamMediatorTest : AbstractRedTeamTest() {
 
         RedteamMediator(slackUpdater, redTeam).override(
             listOf(
-                Overstyring(START_DATE, "Utvikling", listOf("David")),
-                Overstyring(START_DATE, "Fag", listOf("Cecilie")),
+                Overstyring(START_DATE, listOf("David")),
+                Overstyring(START_DATE, listOf("Cecilie")),
             ),
         )
 

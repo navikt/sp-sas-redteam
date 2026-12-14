@@ -23,8 +23,7 @@ open class AbstractRedTeamTest {
             if (!medSpeilvakt) return@apply
             LocalDate.of(2022, 1, 1).datesUntil(LocalDate.of(2023, 1, 1)).forEach { dato ->
                 if (teamFor(dato) !is Workday) return@forEach
-                override(listOf("Sondre"), "Utvikling", dato)
-                override(listOf("Morten"), "Fag", dato)
+                override(listOf("Morten", "Sondre"), dato)
             }
         }
 

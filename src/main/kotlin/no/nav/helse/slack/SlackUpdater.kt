@@ -68,11 +68,11 @@ class SlackUpdater(
             logger.info("Morgenmeldingen er oppdatert med ny speilvakt")
             val tidligere =
                 (før as? Workday)
-                    ?.personer
+                    ?.speilvakt
                     .orEmpty()
                     .map { it.slackId }
                     .toSet()
-            val nye = redTeamForDay.personer.filterNot { it.slackId in tidligere }
+            val nye = redTeamForDay.speilvakt.filterNot { it.slackId in tidligere }
             if (skalTagge && nye.isNotEmpty()) slackClient.svarITråden(morgenmelding.ts, nyeSpeilvakterTekst(nye))
         } catch (e: Exception) {
             logger.error("Klarte ikke å oppdatere morgenmeldingen etter at speilvakt ble endret", e)

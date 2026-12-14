@@ -136,15 +136,13 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
         updater.update()
 
         val før = redTeam.teamFor(DESEMBER_27)
-        redTeam.override(listOf("David", "Sondre"), "Utvikling", DESEMBER_27)
+        redTeam.override(listOf("David", "Sondre"), DESEMBER_27)
         updater.handleOverride(DESEMBER_27, før)
 
         assertEquals(1, slack.postedeMorgenmeldinger.size)
         assertEquals(
             listOf(
-                ":pilot: :small_airplane: Speilvakt 27. December:",
-                ":books: <@slackid-Morten> (Fagperson)",
-                ":technologist: <@slackid-David>, <@slackid-Sondre> (Teknolog)",
+                ":pilot: :small_airplane: Speilvakt 27. December: <@slackid-David>, <@slackid-Sondre>",
                 ":inbox_tray: *1 åpen vaktsak:* 1 ikke tatt. Den er 1 arbeidsdag gammel.",
                 ":hammer_and_wrench: <https://speilvakt.ansatt.nav.no|Endre speilvakt> · " +
                     ":book: <https://sas-whiteboard.ansatt.nav.no/speilvakt.html|Rutinen for speilvakt>",
@@ -166,14 +164,14 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
         updater.update()
 
         val før = redTeam.teamFor(DESEMBER_27)
-        redTeam.override(listOf("David"), "Utvikling", DESEMBER_27)
+        redTeam.override(listOf("David"), DESEMBER_27)
         updater.handleOverride(DESEMBER_27, før)
 
         assertTrue(
             slack.morgenmeldingsoppdateringer
                 .single()
                 .second
-                .contains(":technologist: David (Teknolog)"),
+                .contains(": David\n"),
         )
         assertEquals(emptyList(), slack.trådsvar)
     }
@@ -186,14 +184,14 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
         val updater = SlackUpdater(testklokke, slack, redTeam, lagInnmeldingsoversikt())
 
         val før = redTeam.teamFor(DESEMBER_27)
-        redTeam.override(listOf("David"), "Utvikling", DESEMBER_27)
+        redTeam.override(listOf("David"), DESEMBER_27)
         updater.handleOverride(DESEMBER_27, før)
         testklokke.nyttTidspunkt(8, 27, 12)
         updater.update()
 
         assertEquals(emptyList(), slack.morgenmeldingsoppdateringer)
         assertEquals(emptyList(), slack.trådsvar)
-        assertTrue(slack.finnMorgenmelding(DESEMBER_27)!!.tekst.contains("<@slackid-David> (Teknolog)"))
+        assertTrue(slack.finnMorgenmelding(DESEMBER_27)!!.tekst.contains(": <@slackid-David>\n"))
     }
 
     @Test
@@ -359,9 +357,7 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
         // Taggene i lista står urørt, og sammendraget kommer rett over lenkene
         assertEquals(
             listOf(
-                ":pilot: :small_airplane: Speilvakt 27. December:",
-                ":books: <@slackid-Morten> (Fagperson)",
-                ":technologist: <@slackid-Sondre> (Teknolog)",
+                ":pilot: :small_airplane: Speilvakt 27. December: <@slackid-Morten>, <@slackid-Sondre>",
                 ":inbox_tray: *1 åpen vaktsak:* 1 ikke tatt. Den er 1 arbeidsdag gammel.",
                 ":hammer_and_wrench: <https://speilvakt.ansatt.nav.no|Endre speilvakt> · " +
                     ":book: <https://sas-whiteboard.ansatt.nav.no/speilvakt.html|Rutinen for speilvakt>",
@@ -375,8 +371,8 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
 
     @Test
     fun `setter sammendraget inn over lenkene, eller bytter ut det som står der`() {
-        val morgenmelding = "Speilvakt:\n:books: <@a> (Fagperson)\n:technologist: <@b> (Teknolog)\nLenker"
-        val medSammendrag = "Speilvakt:\n:books: <@a> (Fagperson)\n:technologist: <@b> (Teknolog)\n:inbox_tray: Ny\nLenker"
+        val morgenmelding = "Speilvakt: <@a>, <@b>\nLenker"
+        val medSammendrag = "Speilvakt: <@a>, <@b>\n:inbox_tray: Ny\nLenker"
 
         assertEquals(medSammendrag, medSammendrag(morgenmelding, ":inbox_tray: Ny"))
         assertEquals(medSammendrag, medSammendrag(medSammendrag.replace("Ny", "Gammel"), ":inbox_tray: Ny"))
@@ -387,26 +383,11 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
     fun `lager riktig tekst for posting til slack`() {
         val dato = START_DATE.plusDays(2)
         val etRedTeam = redTeam()
+        assertEquals("<@slackid-Morten>, <@slackid-Sondre>", (etRedTeam.teamFor(dato) as Workday).toPostText())
 
-        val førOverride =
-            """
-                |:books: <@slackid-Morten> (Fagperson)
-                |:technologist: <@slackid-Sondre> (Teknolog)
-                |
-            """.trimMargin()
-        assertEquals(førOverride, (etRedTeam.teamFor(dato) as Workday).toPostText())
+        etRedTeam.override(listOf("David", "Sondre"), dato)
 
-        val etterOverride =
-            """
-                |:books: <@slackid-Morten> (Fagperson)
-                |:technologist: <@slackid-David>, <@slackid-Sondre> (Teknolog)
-                |
-            """.trimMargin()
-
-        etRedTeam.override(listOf("David", "Sondre"), "Utvikling", dato)
-
-        val workday = etRedTeam.teamFor(dato) as Workday
-        assertEquals(etterOverride, workday.toPostText())
+        assertEquals("<@slackid-David>, <@slackid-Sondre>", (etRedTeam.teamFor(dato) as Workday).toPostText())
     }
 }
 

@@ -1,7 +1,6 @@
 package no.nav.helse.innmeldinger
 
-import no.nav.helse.model.Teams.DayTeam
-import no.nav.helse.model.Teams.RedTeamMember
+import no.nav.helse.model.RedTeamMember
 import no.nav.helse.model.Workday
 import no.nav.helse.slack.RedTeamSlack.Companion.medSammendrag
 import no.nav.helse.slack.RedTeamSlack.Companion.morgenmeldingstekst
@@ -69,10 +68,7 @@ fun main() {
     val redTeam =
         Workday(
             LocalDate.now(oslo),
-            listOf(
-                DayTeam("Utvikling", listOf(RedTeamMember("Kari Nordmann", "U1", "Utvikling"))),
-                DayTeam("Fag", listOf(RedTeamMember("Ola Nordmann", "U2", "Fag"))),
-            ),
+            listOf(RedTeamMember("Kari Nordmann", "U1"), RedTeamMember("Ola Nordmann", "U2")),
         )
     skrivUt("Morgenmeldingen", "morgenmelding", medSammendrag(morgenmeldingstekst(redTeam, tagg = false), tekster.sammendrag))
     skrivUt("Oversikten i tråden", "oversikt", tekster.oversikt)

@@ -4,7 +4,7 @@ import com.slack.api.Slack
 import com.slack.api.model.Message
 import no.nav.helse.innmeldinger.SAMMENDRAGSMERKE
 import no.nav.helse.model.MemberDto
-import no.nav.helse.model.Teams.RedTeamMember
+import no.nav.helse.model.RedTeamMember
 import no.nav.helse.model.Workday
 import no.nav.helse.slack.RedTeamSlack.Companion.manglerSpeilvaktTekst
 import no.nav.helse.slack.RedTeamSlack.Companion.morgenmeldingUtenRedTeamTekst
@@ -76,23 +76,9 @@ interface RedTeamSlack {
     fun updateRedTeamGroup(team: Workday)
 
     companion object {
-        // Teamene heter Fag og Utvikling i ConfigMap-en og i de lagrede overstyringene, men vises med nye navn.
-        private val visningsnavn = mapOf("Fag" to "Fagperson", "Utvikling" to "Teknolog")
+        fun Workday.toPostText() = speilvakt.joinToString { "<@${it.slackId}>" }
 
-        fun visningsnavn(team: String) = visningsnavn[team] ?: team
-
-        private val teamemoji = mapOf("Utvikling" to ":technologist:", "Fag" to ":books:")
-
-        private fun teamlinje(
-            team: String,
-            personer: String,
-        ) = "${teamemoji[team] ?: ":bust_in_silhouette:"} $personer (${visningsnavn(team)})\n"
-
-        private val Workday.teamMedVakt get() = teams.filter { it.redteamMembers.isNotEmpty() }
-
-        fun Workday.toPostText() = teamMedVakt.joinToString("") { team -> teamlinje(team.team, team.redteamMembers.joinToString { "<@${it.slackId}>" }) }
-
-        fun Workday.toNameText() = teamMedVakt.joinToString("") { team -> teamlinje(team.team, team.redteamMembers.joinToString { it.name }) }
+        fun Workday.toNameText() = speilvakt.joinToString { it.name }
 
         fun Workday.tekst(tagg: Boolean) = if (tagg) toPostText() else toNameText()
 
@@ -108,8 +94,7 @@ interface RedTeamSlack {
         fun morgenmeldingstekst(
             team: Workday,
             tagg: Boolean,
-        ) = ":pilot: :small_airplane: Speilvakt ${team.date.format(formatter)}:\n" +
-            team.tekst(tagg) +
+        ) = ":pilot: :small_airplane: Speilvakt ${team.date.format(formatter)}: ${team.tekst(tagg)}\n" +
             LENKER
 
         fun morgenmeldingUtenRedTeamTekst(dato: LocalDate) = ":pilot: Ingen har speilvakt ${dato.format(formatter)}. Oversikten over vaktsaker ligger i tråden.\n$LENKER"
@@ -326,7 +311,7 @@ class RedTeamSlackClient(
     }
 
     override fun updateRedTeamGroup(team: Workday) {
-        val slackIDs = team.personer.map { it.slackId }
+        val slackIDs = team.speilvakt.map { it.slackId }
         val response = client.methods(token).usergroupsUsersUpdate { it.usergroup(userGroup).users(slackIDs) }
         if (!response.isOk) {
             throw RuntimeException("Error occurred when updating group on slack: ${response.error}")

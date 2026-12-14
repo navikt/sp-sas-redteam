@@ -1,9 +1,6 @@
 package no.nav.helse.model
 
-import com.fasterxml.jackson.annotation.JsonIgnore
 import no.nav.helse.mapper
-import no.nav.helse.model.Teams.DayTeam
-import no.nav.helse.model.Teams.RedTeamMember
 import tools.jackson.databind.JsonNode
 import tools.jackson.module.kotlin.jacksonObjectMapper
 import java.time.DayOfWeek.SATURDAY
@@ -12,39 +9,32 @@ import java.time.LocalDate
 
 /**
  * Hvem som har speilvakt, er bare det noen har valgt for dagen. Dager uten valg har ingen på vakt.
- * [personer] er dem som kan velges, i begge rollene.
+ * [personer] er dem som kan velges.
  */
 class RedTeam(
     private val personer: () -> List<MemberDto>,
 ) {
-    private val dagbestemmelser = mutableMapOf<LocalDate, MutableList<RedTeamMember>>()
+    private val dagbestemmelser = mutableMapOf<LocalDate, List<RedTeamMember>>()
     private val weekend = listOf(SATURDAY, SUNDAY)
 
     fun teamFor(date: LocalDate): Day {
         if (erHelligdag(date)) return NonWorkday(date)
         if (date.dayOfWeek in weekend) return NonWorkday(date)
-        val valgte = dagbestemmelser[date].orEmpty()
-        return Workday(
-            date,
-            roller.map { rolle -> DayTeam(rolle, valgte.filter { it.team == rolle }) },
-        )
+        return Workday(date, dagbestemmelser[date].orEmpty())
     }
 
     fun override(
         redteamNavn: List<String>,
-        teamnavn: String,
         date: LocalDate,
     ) {
         validateDate(date)
         require(redteamNavn.isNotEmpty()) { TOM_SPEILVAKT }
-        require(teamnavn in roller) { "Ukjent rolle: $teamnavn" }
         val kandidater = personer()
-        val redteamMembers =
-            redteamNavn.map { navn ->
+        dagbestemmelser[date] =
+            redteamNavn.distinct().map { navn ->
                 val person = kandidater.find { it.name == navn } ?: throw IllegalArgumentException("$navn er ikke med i teamkanalen")
-                RedTeamMember(person.name, person.slackId, teamnavn)
+                RedTeamMember(person.name, person.slackId)
             }
-        bestemDag(date, teamnavn, redteamMembers)
     }
 
     fun redTeamCalendar(span: Pair<LocalDate, LocalDate>): RedTeamCalendarDto {
@@ -55,20 +45,6 @@ class RedTeam(
                 .map { teamFor(it) }
                 .toList() + teamFor(span.second)
         return RedTeamCalendarDto(personer(), redTeams)
-    }
-
-    private fun bestemDag(
-        date: LocalDate,
-        teamnavn: String,
-        redteamMembers: List<RedTeamMember>,
-    ) {
-        dagbestemmelser
-            .getOrPut(date) {
-                mutableListOf()
-            }.apply {
-                removeIf { it.team == teamnavn }
-                addAll(redteamMembers)
-            }
     }
 
     private fun validateDate(date: LocalDate) {
@@ -91,13 +67,13 @@ class RedTeam(
         dagbestemmelser.putAll(ersatz)
     }
 
-    private fun JsonNode.somDagbestemmelser(): MutableList<RedTeamMember> {
-        if (!this.isArray) return mutableListOf()
+    // Dager som ble lagret mens speilvakt hadde roller, har et team-felt, og samme person kan stå der to ganger
+    private fun JsonNode.somDagbestemmelser(): List<RedTeamMember> {
+        if (!this.isArray) return emptyList()
         return this
             .values()
-            .map {
-                RedTeamMember(team = it["team"].asString(), name = it["name"].asString(), slackId = it["slackId"].asString())
-            }.toMutableList()
+            .map { RedTeamMember(name = it["name"].asString(), slackId = it["slackId"].asString()) }
+            .distinctBy { it.slackId }
     }
 }
 
@@ -105,8 +81,7 @@ internal const val TOM_SPEILVAKT = "Velg minst én person som har speilvakt"
 
 data class Overstyring(
     val date: LocalDate,
-    val team: String,
-    val redteamMembers: List<String>,
+    val speilvakt: List<String>,
 )
 
 data class RedTeamCalendarDto(
@@ -122,12 +97,9 @@ interface Day {
 
 data class Workday(
     val date: LocalDate,
-    val teams: List<DayTeam>,
+    val speilvakt: List<RedTeamMember>,
 ) : Day {
-    @get:JsonIgnore
-    val personer = teams.flatMap { it.redteamMembers }.distinctBy { it.slackId }
-
-    fun harSpeilvakt() = personer.isNotEmpty()
+    fun harSpeilvakt() = speilvakt.isNotEmpty()
 }
 
 data class NonWorkday(

@@ -18,10 +18,10 @@ open class RedteamMediator(
     fun override(overstyringer: List<Overstyring>) {
         logger.info("Overriding the following overstyringer: $overstyringer")
         // Sjekkes før noe lagres, så en ugyldig endring ikke stopper midt i lista
-        require(overstyringer.all { it.redteamMembers.isNotEmpty() }) { TOM_SPEILVAKT }
+        require(overstyringer.all { it.speilvakt.isNotEmpty() }) { TOM_SPEILVAKT }
         val før = overstyringer.map { it.date }.distinct().associateWith { redTeam.teamFor(it) }
         overstyringer.forEach { overstyring ->
-            redTeam.override(overstyring.redteamMembers, overstyring.team, overstyring.date)
+            redTeam.override(overstyring.speilvakt, overstyring.date)
         }
         bøtte.lagreDagbestemmelser(redTeam.dagbestemmelserSomJson())
         // Én gang per dag, så flere endringer samme dag gir én oppdatering i Slack

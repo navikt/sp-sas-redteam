@@ -17,7 +17,7 @@ import {
 } from '@navikt/ds-react';
 
 import { hentRedTeam, lagreOverstyringer } from './api';
-import type { Day, DayTeam, Overstyring, RedTeamCalendar } from './types';
+import type { Day, Overstyring, RedTeamCalendar } from './types';
 
 type Rad =
     | { type: 'dag'; day: Day; dagIndeks: number; nyUke: boolean }
@@ -55,28 +55,18 @@ function iDag(): string {
 function lagRader(days: Day[]): Rad[] {
     return days.map((day, dagIndeks): Rad => {
         const nyUke = dagIndeks === 0 || ukenummer(days[dagIndeks - 1].date) !== ukenummer(day.date);
-        return day.teams ? { type: 'dag', day, dagIndeks, nyUke } : { type: 'fri', dagIndeks, date: day.date, nyUke };
+        return day.speilvakt
+            ? { type: 'dag', day, dagIndeks, nyUke }
+            : { type: 'fri', dagIndeks, date: day.date, nyUke };
     });
-}
-
-// Teamene heter Fag og Utvikling i API-et, men vises med nye navn.
-const visningsnavn: Record<string, string> = { Fag: 'Fagperson', Utvikling: 'Teknolog' };
-
-function visTeam(team: string): string {
-    return visningsnavn[team] ?? team;
 }
 
 function sammeMedlemmer(a: string[], b: string[]): boolean {
     return a.length === b.length && a.every((it) => b.includes(it));
 }
 
-// Hvis man går inn på siden på en lørdag eller søndag, mangler den første dagen teams.
-function finnTeamnavn(days: Day[]): string[] {
-    return days.find((day) => day.teams !== undefined)?.teams?.map((team) => team.team) ?? [];
-}
-
 function nesteRedTeamDag(days: Day[], dagIndeks: number): Day | undefined {
-    return days.slice(dagIndeks + 1).find((day) => day.teams !== undefined);
+    return days.slice(dagIndeks + 1).find((day) => day.speilvakt !== undefined);
 }
 
 // Datoene er på formatet åååå-mm-dd, så de kan sammenlignes som tekst.
@@ -88,7 +78,7 @@ function søndagISammeUke(date: string): string {
 
 function resterendeRedTeamDagerIUken(days: Day[], dagIndeks: number): Day[] {
     const søndag = søndagISammeUke(days[dagIndeks].date);
-    return days.slice(dagIndeks + 1).filter((day) => day.teams !== undefined && day.date <= søndag);
+    return days.slice(dagIndeks + 1).filter((day) => day.speilvakt !== undefined && day.date <= søndag);
 }
 
 // Skrå striper viser at helger og helligdager ikke er vaktdager.
@@ -141,22 +131,20 @@ function App() {
         return () => clearTimeout(tidsavbrudd);
     }, [kvittering]);
 
-    function valgteMedlemmer(date: string, dayTeam: DayTeam): string[] {
-        const overstyring = overstyringer.find((it) => it.date === date && it.team === dayTeam.team);
-        return overstyring?.redteamMembers ?? dayTeam.redteamMembers.map((member) => member.name);
+    function valgteMedlemmer(day: Day): string[] {
+        const overstyring = overstyringer.find((it) => it.date === day.date);
+        return overstyring?.speilvakt ?? (day.speilvakt ?? []).map((member) => member.name);
     }
 
     function erEndring(overstyring: Overstyring): boolean {
-        const dayTeam = kalender?.days
-            .find((day) => day.date === overstyring.date)
-            ?.teams?.find((it) => it.team === overstyring.team);
-        const lagrede = dayTeam?.redteamMembers.map((member) => member.name) ?? [];
-        return !sammeMedlemmer(overstyring.redteamMembers, lagrede);
+        const day = kalender?.days.find((it) => it.date === overstyring.date);
+        const lagrede = (day?.speilvakt ?? []).map((member) => member.name);
+        return !sammeMedlemmer(overstyring.speilvakt, lagrede);
     }
 
     const endringer = overstyringer.filter(erEndring);
     const harEndringer = endringer.length !== 0;
-    const harTomVakt = endringer.some((it) => it.redteamMembers.length === 0);
+    const harTomVakt = endringer.some((it) => it.speilvakt.length === 0);
 
     useEffect(() => {
         if (!harEndringer) return;
@@ -165,36 +153,24 @@ function App() {
         return () => window.removeEventListener('beforeunload', advar);
     }, [harEndringer]);
 
-    function erEndret(date: string, dayTeam: DayTeam): boolean {
-        return endringer.some((it) => it.date === date && it.team === dayTeam.team);
+    function erEndret(date: string): boolean {
+        return endringer.some((it) => it.date === date);
     }
 
-    function velg(date: string, dayTeam: DayTeam, medlem: string, erValgt: boolean) {
-        const forrige = valgteMedlemmer(date, dayTeam);
-        const redteamMembers = erValgt ? [...forrige, medlem] : forrige.filter((it) => it !== medlem);
-        setOverstyringer([
-            ...overstyringer.filter((it) => it.date !== date || it.team !== dayTeam.team),
-            { date, team: dayTeam.team, redteamMembers },
-        ]);
+    function velg(day: Day, medlem: string, erValgt: boolean) {
+        const forrige = valgteMedlemmer(day);
+        const speilvakt = erValgt ? [...forrige, medlem] : forrige.filter((it) => it !== medlem);
+        setOverstyringer([...overstyringer.filter((it) => it.date !== day.date), { date: day.date, speilvakt }]);
     }
 
     function kopier(dagIndeks: number, tilDager: Day[]) {
         if (!kalender) return;
         const dag = kalender.days[dagIndeks];
-        if (!dag.teams) return;
-        const kopierte = tilDager.flatMap((tilDag) =>
-            (tilDag.teams ?? []).flatMap((tilDayTeam) => {
-                const dayTeam = dag.teams?.find((it) => it.team === tilDayTeam.team);
-                if (!dayTeam) return [];
-                return [
-                    { date: tilDag.date, team: tilDayTeam.team, redteamMembers: valgteMedlemmer(dag.date, dayTeam) },
-                ];
-            }),
-        );
+        if (!dag.speilvakt) return;
+        const speilvakt = valgteMedlemmer(dag);
+        const kopierte = tilDager.map((tilDag) => ({ date: tilDag.date, speilvakt }));
         setOverstyringer([
-            ...overstyringer.filter(
-                (it) => !kopierte.some((kopiert) => kopiert.date === it.date && kopiert.team === it.team),
-            ),
+            ...overstyringer.filter((it) => !kopierte.some((kopiert) => kopiert.date === it.date)),
             ...kopierte,
         ]);
     }
@@ -214,7 +190,6 @@ function App() {
         }
     }
 
-    const teamnavn = kalender ? finnTeamnavn(kalender.days) : [];
     const idag = iDag();
 
     return (
@@ -237,11 +212,7 @@ function App() {
                             <Table.Header>
                                 <Table.Row>
                                     <Table.HeaderCell scope="col">Dag</Table.HeaderCell>
-                                    {teamnavn.map((navn) => (
-                                        <Table.HeaderCell key={navn} scope="col">
-                                            {visTeam(navn)}
-                                        </Table.HeaderCell>
-                                    ))}
+                                    <Table.HeaderCell scope="col">Speilvakt</Table.HeaderCell>
                                     <Table.HeaderCell scope="col">
                                         <span className="aksel-sr-only">Kopier</span>
                                     </Table.HeaderCell>
@@ -261,7 +232,7 @@ function App() {
                                                 </HStack>
                                             </Table.HeaderCell>
                                             <Table.DataCell
-                                                colSpan={teamnavn.length + 1}
+                                                colSpan={2}
                                                 textSize="small"
                                                 style={medUkeskille(rad, friRad)}
                                             >
@@ -289,12 +260,12 @@ function App() {
                                                             )}
                                                         </HStack>
                                                     </Table.HeaderCell>
-                                                    {rad.day.teams?.map((dayTeam) => {
-                                                        const endret = erEndret(rad.day.date, dayTeam);
-                                                        const tom = valgteMedlemmer(rad.day.date, dayTeam).length === 0;
+                                                    {(() => {
+                                                        const endret = erEndret(rad.day.date);
+                                                        const valgte = valgteMedlemmer(rad.day);
+                                                        const tom = valgte.length === 0;
                                                         return (
                                                             <Table.DataCell
-                                                                key={dayTeam.team}
                                                                 style={medUkeskille(
                                                                     rad,
                                                                     endret ? endretCelle : undefined,
@@ -302,7 +273,7 @@ function App() {
                                                             >
                                                                 <div style={smalCombobox}>
                                                                     <UNSAFE_Combobox
-                                                                        label={`Speilvakt for ${visTeam(dayTeam.team)} ${rad.day.date}${endret ? ', ikke lagret' : ''}`}
+                                                                        label={`Speilvakt ${rad.day.date}${endret ? ', ikke lagret' : ''}`}
                                                                         hideLabel
                                                                         size="small"
                                                                         placeholder={tom ? 'Ingen har vakt' : undefined}
@@ -315,18 +286,15 @@ function App() {
                                                                         options={kalender.personer.map(
                                                                             (person) => person.name,
                                                                         )}
-                                                                        selectedOptions={valgteMedlemmer(
-                                                                            rad.day.date,
-                                                                            dayTeam,
-                                                                        )}
+                                                                        selectedOptions={valgte}
                                                                         onToggleSelected={(medlem, erValgt) =>
-                                                                            velg(rad.day.date, dayTeam, medlem, erValgt)
+                                                                            velg(rad.day, medlem, erValgt)
                                                                         }
                                                                     />
                                                                 </div>
                                                             </Table.DataCell>
                                                         );
-                                                    })}
+                                                    })()}
                                                     <Table.DataCell style={medUkeskille(rad)}>
                                                         <HStack gap="space-2" wrap={false}>
                                                             <Button

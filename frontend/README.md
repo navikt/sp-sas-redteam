@@ -1,8 +1,8 @@
 # Speilvakt-frontend
 
 React-app (Vite og TypeScript) som viser hvem som har speilvakt de neste 14 dagene. Du velger
-hvem som har speilvakt for hvert team hver dag. Med «Kopier til neste dag» kopierer du hvem som har vakt i alle
-teamene, fra én dag til neste vaktdag, og med «Kopier ut uken» til resten av vaktdagene samme uke.
+hvem som har speilvakt hver dag. Med «Kopier til neste dag» kopierer du hvem som har vakt,
+fra én dag til neste vaktdag, og med «Kopier ut uken» til resten av vaktdagene samme uke.
 Dager der ingen er valgt, har ingen på vakt. Et felt du har endret, må ha minst én person før du kan lagre.
 Helger og helligdager hoppes over. UI-komponentene er fra
 [Aksel](https://aksel.nav.no).

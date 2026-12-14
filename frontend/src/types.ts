@@ -3,18 +3,13 @@ export type Member = {
     slackId: string;
 };
 
-export type DayTeam = {
-    team: string;
-    redteamMembers: Member[];
-};
-
-// Helgedager og helligdager har bare dato-feltet, ikke teams-feltet.
+// Helgedager og helligdager har bare dato-feltet, ikke speilvakt-feltet.
 export type Day = {
     date: string;
-    teams?: DayTeam[];
+    speilvakt?: Member[];
 };
 
-// Alle i teamkanalen kan velges i begge rollene.
+// Alle i teamkanalen kan velges til speilvakt.
 export type RedTeamCalendar = {
     personer: Member[];
     days: Day[];
@@ -22,6 +17,5 @@ export type RedTeamCalendar = {
 
 export type Overstyring = {
     date: string;
-    team: string;
-    redteamMembers: string[];
+    speilvakt: string[];
 };
