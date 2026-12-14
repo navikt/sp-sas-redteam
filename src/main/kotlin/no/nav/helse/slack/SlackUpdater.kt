@@ -1,9 +1,13 @@
 package no.nav.helse.slack
 
 import no.nav.helse.innmeldinger.Innmeldingsoversikt
+import no.nav.helse.model.Day
 import no.nav.helse.model.RedTeam
 import no.nav.helse.model.Workday
 import no.nav.helse.slack.RedTeamSlack.Companion.medSammendrag
+import no.nav.helse.slack.RedTeamSlack.Companion.medSammendragFra
+import no.nav.helse.slack.RedTeamSlack.Companion.morgenmeldingstekst
+import no.nav.helse.slack.RedTeamSlack.Companion.nyeSpeilvakterTekst
 import org.slf4j.LoggerFactory
 import java.time.Clock
 import java.time.DayOfWeek
@@ -37,13 +41,42 @@ class SlackUpdater(
 
     private var tulleLock = false
 
-    fun handleOverride(overrideDate: LocalDate) {
+    /**
+     * Endringer samme dag redigeres inn i morgenmeldingen. Slack varsler ikke om omtaler ved redigering,
+     * så de som er nye, tagges i tråden. Feil logges, så de ikke stopper lagringen av speilvakta.
+     * @param før speilvakta for dagen før endringen
+     */
+    fun handleOverride(
+        overrideDate: LocalDate,
+        før: Day,
+    ) {
         if (overrideDate != today) return
         val redTeamForDay = redTeam.teamFor(today)
         if (redTeamForDay !is Workday) return
-        // Slack-gruppa kan ikke være tom, så den beholder de forrige når ingen har speilvakt
-        if (redTeamForDay.harSpeilvakt()) slackClient.updateRedTeamGroup(redTeamForDay)
-        slackClient.postRedTeamOverride(redTeamForDay, tagg)
+        try {
+            // Slack-gruppa kan ikke være tom, så den beholder de forrige når ingen har speilvakt
+            if (redTeamForDay.harSpeilvakt()) slackClient.updateRedTeamGroup(redTeamForDay)
+        } catch (e: Exception) {
+            logger.error("Klarte ikke å oppdatere Slack-gruppa etter at speilvakt ble endret", e)
+        }
+        try {
+            // Uten morgenmelding er det ingenting å redigere. Den får med endringen når den postes.
+            val morgenmelding = slackClient.finnMorgenmelding(today) ?: return
+            val skalTagge = tagg
+            val nyTekst = medSammendragFra(morgenmelding.tekst, morgenmeldingstekst(redTeamForDay, skalTagge))
+            slackClient.oppdaterMorgenmelding(ts = morgenmelding.ts, dato = today, tekst = nyTekst)
+            logger.info("Morgenmeldingen er oppdatert med ny speilvakt")
+            val tidligere =
+                (før as? Workday)
+                    ?.personer
+                    .orEmpty()
+                    .map { it.slackId }
+                    .toSet()
+            val nye = redTeamForDay.personer.filterNot { it.slackId in tidligere }
+            if (skalTagge && nye.isNotEmpty()) slackClient.svarITråden(morgenmelding.ts, nyeSpeilvakterTekst(nye))
+        } catch (e: Exception) {
+            logger.error("Klarte ikke å oppdatere morgenmeldingen etter at speilvakt ble endret", e)
+        }
     }
 
     fun update() {

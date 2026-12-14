@@ -35,4 +35,20 @@ internal class RedteamMediatorTest : AbstractRedTeamTest() {
         mediator.override(listOf(Overstyring(START_DATE.plusDays(1), "Utvikling", listOf("Sondre"))))
         verify(exactly = 0) { slackClient.updateRedTeamGroup(any()) }
     }
+
+    @Test
+    fun `oppdaterer Slack én gang per dag, etter at alle endringene er gjort`() {
+        val slackUpdater = mockk<SlackUpdater>(relaxed = true)
+        val redTeam = redTeam()
+        val før = redTeam.teamFor(START_DATE)
+
+        RedteamMediator(slackUpdater, redTeam).override(
+            listOf(
+                Overstyring(START_DATE, "Utvikling", listOf("David")),
+                Overstyring(START_DATE, "Fag", listOf("Cecilie")),
+            ),
+        )
+
+        verify(exactly = 1) { slackUpdater.handleOverride(START_DATE, før) }
+    }
 }

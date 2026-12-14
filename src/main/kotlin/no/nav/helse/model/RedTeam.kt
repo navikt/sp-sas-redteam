@@ -1,5 +1,6 @@
 package no.nav.helse.model
 
+import com.fasterxml.jackson.annotation.JsonIgnore
 import no.nav.helse.mapper
 import no.nav.helse.model.Teams.DayTeam
 import no.nav.helse.model.Teams.RedTeamMember
@@ -123,7 +124,10 @@ data class Workday(
     val date: LocalDate,
     val teams: List<DayTeam>,
 ) : Day {
-    fun harSpeilvakt() = teams.any { it.redteamMembers.isNotEmpty() }
+    @get:JsonIgnore
+    val personer = teams.flatMap { it.redteamMembers }.distinctBy { it.slackId }
+
+    fun harSpeilvakt() = personer.isNotEmpty()
 }
 
 data class NonWorkday(

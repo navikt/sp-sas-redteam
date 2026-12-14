@@ -4,11 +4,11 @@ import com.slack.api.Slack
 import com.slack.api.model.Message
 import no.nav.helse.innmeldinger.SAMMENDRAGSMERKE
 import no.nav.helse.model.MemberDto
+import no.nav.helse.model.Teams.RedTeamMember
 import no.nav.helse.model.Workday
 import no.nav.helse.slack.RedTeamSlack.Companion.manglerSpeilvaktTekst
 import no.nav.helse.slack.RedTeamSlack.Companion.morgenmeldingUtenRedTeamTekst
 import no.nav.helse.slack.RedTeamSlack.Companion.morgenmeldingstekst
-import no.nav.helse.slack.RedTeamSlack.Companion.overrideTekst
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatterBuilder
@@ -66,9 +66,9 @@ interface RedTeamSlack {
         tekst: String,
     )
 
-    fun postRedTeamOverride(
-        team: Workday,
-        tagg: Boolean,
+    fun svarITråden(
+        tråd: String,
+        tekst: String,
     )
 
     fun tullOgFjas()
@@ -122,12 +122,18 @@ interface RedTeamSlack {
             (gruppe?.let { "<!subteam^$it>, dere hadde vakt sist. " } ?: "") +
             "Velg hvem som har vakt.\n$LENKER"
 
-        fun overrideTekst(
-            team: Workday,
-            tagg: Boolean,
-        ) = ":pilot: :small_airplane: Speilvakt ${team.date.format(formatter)} er endret :thanks:\n" +
-            team.tekst(tagg) +
-            LENKER
+        fun nyeSpeilvakterTekst(nye: List<RedTeamMember>) = ":pilot: Speilvakt er endret. ${oppramsing(nye.map { "<@${it.slackId}>" })} har vakt nå :thanks:"
+
+        private fun oppramsing(ord: List<String>) = if (ord.size < 2) ord.joinToString() else ord.dropLast(1).joinToString() + " og " + ord.last()
+
+        /** Bytter ut teksten i morgenmeldingen, men beholder sammendraget av vaktsaker som står der. */
+        fun medSammendragFra(
+            morgenmelding: String,
+            nyTekst: String,
+        ): String {
+            val sammendrag = morgenmelding.lines().firstOrNull { it.startsWith(SAMMENDRAGSMERKE) } ?: return nyTekst
+            return medSammendrag(nyTekst, sammendrag)
+        }
 
         /**
          * Setter sammendraget inn rett over lenkene på siste linje, eller bytter ut sammendraget
@@ -284,15 +290,16 @@ class RedTeamSlackClient(
         }
     }
 
-    override fun postRedTeamOverride(
-        team: Workday,
-        tagg: Boolean,
+    override fun svarITråden(
+        tråd: String,
+        tekst: String,
     ) {
         val response =
             client.methods(token).chatPostMessage {
                 it
                     .channel(slackChannel)
-                    .text(overrideTekst(team, tagg))
+                    .threadTs(tråd)
+                    .text(tekst)
             }
 
         if (!response.isOk) {
@@ -319,7 +326,7 @@ class RedTeamSlackClient(
     }
 
     override fun updateRedTeamGroup(team: Workday) {
-        val slackIDs = team.teams.flatMap { it.redteamMembers }.map { it.slackId }
+        val slackIDs = team.personer.map { it.slackId }
         val response = client.methods(token).usergroupsUsersUpdate { it.usergroup(userGroup).users(slackIDs) }
         if (!response.isOk) {
             throw RuntimeException("Error occurred when updating group on slack: ${response.error}")
