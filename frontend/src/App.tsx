@@ -100,7 +100,7 @@ function medUkeskille(rad: Rad, style?: CSSProperties): CSSProperties | undefine
     return rad.nyUke && rad.dagIndeks > 0 ? { ...style, ...ukeskille } : style;
 }
 
-const smalCombobox = { maxWidth: '18rem' };
+const comboboxbredde = { width: '40rem', maxWidth: '100%' };
 const lagrelinje = { position: 'sticky', bottom: 0, zIndex: 1 } as const;
 
 function App() {
@@ -271,7 +271,7 @@ function App() {
                                                                     endret ? endretCelle : undefined,
                                                                 )}
                                                             >
-                                                                <div style={smalCombobox}>
+                                                                <div style={comboboxbredde}>
                                                                     <UNSAFE_Combobox
                                                                         label={`Speilvakt ${rad.day.date}${endret ? ', ikke lagret' : ''}`}
                                                                         hideLabel
