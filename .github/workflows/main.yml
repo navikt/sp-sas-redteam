@@ -85,7 +85,7 @@ jobs:
           echo "ref=$ref" >> "$GITHUB_OUTPUT"
 
       - name: Generer SBOM, attester og signer
-        uses: nais/attest-sign@bd2c77d4b9823efbb63458e643ea4d5acab15734 # v2.1.9
+        uses: nais/attest-sign@718bde5819a07316ceb62c0b4c971d9ffd2f926e # v2.1.10
         with:
           image_ref: ${{ steps.jib.outputs.ref }}
 
@@ -97,7 +97,7 @@ jobs:
           scanners: 'secret'
           output: 'trivy.sarif'
 
-      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: 'trivy.sarif'
 
