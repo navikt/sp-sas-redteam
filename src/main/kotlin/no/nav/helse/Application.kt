@@ -52,7 +52,7 @@ private const val TULLEKANAL = "C0ASC83FSEL"
 // @speilvakt
 private const val SLACK_USER_GROUP = "S010U3KQ8LQ"
 
-// #helseytelser-saksbehandler
+// #helseytelser-coach-speilvakt
 private const val INNMELDINGSKANAL = "C014X6VBFPV"
 
 // Midlertidig flyttet bakover for å rydde i gamle saker. Flyttes fram igjen etterpå.
