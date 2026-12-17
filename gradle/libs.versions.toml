@@ -1,5 +1,5 @@
 [versions]
-slackApi = "1.57.0"
+slackApi = "1.58.0"
 sykepengerGradlePlugins = "20261214.0829"
 
 [libraries]
