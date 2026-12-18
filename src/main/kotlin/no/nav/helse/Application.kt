@@ -56,7 +56,7 @@ private const val SLACK_USER_GROUP = "S010U3KQ8LQ"
 // #helseytelser-coach-speilvakt
 private const val INNMELDINGSKANAL = "C014X6VBFPV"
 
-// #bømlo-bare-jira-saker
+// #team-sas-jira
 private const val JIRAKANAL = "C01DZH5B8T0"
 
 // Midlertidig flyttet bakover for å rydde i gamle saker. Flyttes fram igjen etterpå.

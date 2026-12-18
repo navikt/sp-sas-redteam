@@ -3,7 +3,7 @@ package no.nav.helse.innmeldinger
 import java.time.Instant
 
 /**
- * En innmelding i #helseytelser-coach-speilvakt eller en sak i #bømlo-bare-jira-saker. Bevisst uten meldingstekst:
+ * En innmelding i #helseytelser-coach-speilvakt eller en sak i #team-sas-jira. Bevisst uten meldingstekst:
  * teksten kan inneholde personopplysninger og skal aldri ut av Slack-kallet.
  */
 data class Innmelding(

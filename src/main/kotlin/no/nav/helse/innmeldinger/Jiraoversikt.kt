@@ -6,7 +6,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 /**
- * Lager oversikten over åpne saker i #bømlo-bare-jira-saker. Status leses fra de samme emojiene
+ * Lager oversikten over åpne saker i #team-sas-jira. Status leses fra de samme emojiene
  * som for vaktsakene. Bare én telling øverst, uten hastegrad, alder eller statistikk.
  * Ut går bare permalenker, tidspunkter og navnet på den som har tatt en sak – aldri meldingstekst.
  */
