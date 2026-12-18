@@ -23,6 +23,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import no.nav.helse.innmeldinger.Innmeldingsoversikt
+import no.nav.helse.innmeldinger.Jiraoversikt
 import no.nav.helse.innmeldinger.SlackInnmeldinger
 import no.nav.helse.model.Overstyring
 import no.nav.helse.model.RedTeam
@@ -55,6 +56,9 @@ private const val SLACK_USER_GROUP = "S010U3KQ8LQ"
 // #helseytelser-coach-speilvakt
 private const val INNMELDINGSKANAL = "C014X6VBFPV"
 
+// #bømlo-bare-jira-saker
+private const val JIRAKANAL = "C01DZH5B8T0"
+
 // Midlertidig flyttet bakover for å rydde i gamle saker. Flyttes fram igjen etterpå.
 private val INNMELDINGER_FRA: LocalDate = LocalDate.of(2026, 10, 1)
 
@@ -79,6 +83,7 @@ suspend fun start() {
             RedTeamSlackClient(slackToken, SLACK_CHANNEL, TULLEKANAL, SLACK_USER_GROUP, Kanalmedlemmer.fraSlack(slackToken, TULLEKANAL)),
             redTeam,
             Innmeldingsoversikt(SlackInnmeldinger(slackToken, INNMELDINGSKANAL), INNMELDINGER_FRA),
+            Jiraoversikt(SlackInnmeldinger(slackToken, JIRAKANAL), INNMELDINGER_FRA),
         )
     val mediator = RedteamMediator(slackUpdater, redTeam, bøtte)
     val ktorServer = ktor(mediator)

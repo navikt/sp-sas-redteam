@@ -1,6 +1,7 @@
 package no.nav.helse.slack
 
 import no.nav.helse.innmeldinger.Innmeldingsoversikt
+import no.nav.helse.innmeldinger.Jiraoversikt
 import no.nav.helse.model.Day
 import no.nav.helse.model.RedTeam
 import no.nav.helse.model.Workday
@@ -11,6 +12,8 @@ import no.nav.helse.slack.RedTeamSlack.Companion.nyeSpeilvakterTekst
 import org.slf4j.LoggerFactory
 import java.time.Clock
 import java.time.DayOfWeek
+import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -20,6 +23,7 @@ class SlackUpdater(
     private val slackClient: RedTeamSlack,
     private val redTeam: RedTeam,
     private val innmeldingsoversikt: Innmeldingsoversikt,
+    private val jiraoversikt: Jiraoversikt? = null,
 ) {
     private val logger = LoggerFactory.getLogger("red-team-slack-updater")
     private val now get() = LocalDateTime.now(clock)
@@ -33,6 +37,11 @@ class SlackUpdater(
 
     // Siste tekst i oversikten, så den bare redigeres når innholdet er endret
     private var sistPostet: Oversikt? = null
+    private var sistPostetJira: Oversikt? = null
+
+    // Det er mindre aktivitet blant Jira-sakene, så de hentes bare én gang i minuttet
+    private val jiraintervall = Duration.ofMinutes(1)
+    private var jiraHentet: Instant? = null
 
     private data class Oversikt(
         val ts: String,
@@ -93,14 +102,45 @@ class SlackUpdater(
                 logger.error("Klarte ikke å se etter dagens morgenmelding i Slack", e)
                 return
             }
-        val oversiktTs = morgenmelding?.innmeldingsoversiktTs
-        if (oversiktTs != null) {
-            oppdater(morgenmelding, oversiktTs)
+        if (morgenmelding == null) {
+            if (now.hour !in postetimer) return
+            val tråd = postMorgenmelding() ?: return
+            postInnmeldingsoversikt(tråd)
+            oppdaterJiraoversikt(tråd, jiraoversiktTs = null)
             return
         }
-        if (now.hour !in postetimer) return
-        val tråd = morgenmelding?.ts ?: postMorgenmelding() ?: return
-        postInnmeldingsoversikt(tråd)
+        val oversiktTs = morgenmelding.innmeldingsoversiktTs
+        if (oversiktTs != null) {
+            oppdater(morgenmelding, oversiktTs)
+        } else if (now.hour in postetimer) {
+            postInnmeldingsoversikt(morgenmelding.ts)
+        }
+        oppdaterJiraoversikt(morgenmelding.ts, morgenmelding.jiraoversiktTs)
+    }
+
+    // Egen melding i tråden, med egen feilhåndtering, så en feil her ikke stopper oversikten over vaktsaker
+    private fun oppdaterJiraoversikt(
+        tråd: String,
+        jiraoversiktTs: String?,
+    ) {
+        val jiraoversikt = jiraoversikt ?: return
+        if (jiraoversiktTs == null && now.hour !in postetimer) return
+        val nå = clock.instant()
+        if (jiraHentet?.let { Duration.between(it, nå) < jiraintervall } == true) return
+        jiraHentet = nå
+        try {
+            val tekst = jiraoversikt.lag()
+            if (jiraoversiktTs == null) {
+                sistPostetJira = Oversikt(slackClient.postJiraoversikt(tråd = tråd, tekst = tekst), tekst)
+                logger.info("Oversikten over Jira-saker er postet i tråden til dagens red team")
+            } else if (sistPostetJira != Oversikt(jiraoversiktTs, tekst)) {
+                slackClient.oppdaterJiraoversikt(ts = jiraoversiktTs, tekst = tekst)
+                sistPostetJira = Oversikt(jiraoversiktTs, tekst)
+                logger.info("Oversikten over Jira-saker er oppdatert")
+            }
+        } catch (e: Exception) {
+            logger.error("Klarte ikke å poste eller oppdatere oversikten over Jira-saker", e)
+        }
     }
 
     // På dager uten speilvakt kommer oversikten likevel, i tråden til en morgenmelding uten speilvakt.

@@ -20,6 +20,8 @@ data class Morgenmelding(
     val ts: String,
     /** ts til oversikten i tråden, hvis den er postet */
     val innmeldingsoversiktTs: String?,
+    /** ts til oversikten over Jira-saker i tråden, hvis den er postet */
+    val jiraoversiktTs: String? = null,
     /** Teksten slik den ligger i Slack, med omtalene som allerede er der */
     val tekst: String,
 )
@@ -55,6 +57,17 @@ interface RedTeamSlack {
     ): String
 
     fun oppdaterInnmeldingsoversikt(
+        ts: String,
+        tekst: String,
+    )
+
+    /** @return ts til oversikten over Jira-saker, slik at den kan oppdateres */
+    fun postJiraoversikt(
+        tråd: String,
+        tekst: String,
+    ): String
+
+    fun oppdaterJiraoversikt(
         ts: String,
         tekst: String,
     )
@@ -177,6 +190,7 @@ class RedTeamSlackClient(
         return Morgenmelding(
             ts = morgenmelding.ts,
             innmeldingsoversiktTs = tråd.messages.firstOrNull { it.metadata?.eventType == INNMELDINGSOVERSIKT }?.ts,
+            jiraoversiktTs = tråd.messages.firstOrNull { it.metadata?.eventType == JIRAOVERSIKT }?.ts,
             tekst = morgenmelding.text,
         )
     }
@@ -240,6 +254,27 @@ class RedTeamSlackClient(
     override fun postInnmeldingsoversikt(
         tråd: String,
         tekst: String,
+    ) = postOversikt(tråd, tekst, oversiktsmetadata)
+
+    override fun oppdaterInnmeldingsoversikt(
+        ts: String,
+        tekst: String,
+    ) = oppdaterOversikt(ts, tekst, oversiktsmetadata)
+
+    override fun postJiraoversikt(
+        tråd: String,
+        tekst: String,
+    ) = postOversikt(tråd, tekst, jiraoversiktsmetadata)
+
+    override fun oppdaterJiraoversikt(
+        ts: String,
+        tekst: String,
+    ) = oppdaterOversikt(ts, tekst, jiraoversiktsmetadata)
+
+    private fun postOversikt(
+        tråd: String,
+        tekst: String,
+        metadata: Message.Metadata,
     ): String {
         val response =
             client.methods(token).chatPostMessage {
@@ -249,7 +284,7 @@ class RedTeamSlackClient(
                     .text(tekst)
                     .unfurlLinks(false)
                     .unfurlMedia(false)
-                    .metadata(oversiktsmetadata)
+                    .metadata(metadata)
             }
         if (!response.isOk) {
             throw RuntimeException("Error occured when posting to slack: ${response.error}")
@@ -258,9 +293,10 @@ class RedTeamSlackClient(
     }
 
     // Metadata sendes med på nytt, så oversikten fortsatt kan kjennes igjen etter redigering
-    override fun oppdaterInnmeldingsoversikt(
+    private fun oppdaterOversikt(
         ts: String,
         tekst: String,
+        metadata: Message.Metadata,
     ) {
         val response =
             client.methods(token).chatUpdate {
@@ -268,7 +304,7 @@ class RedTeamSlackClient(
                     .channel(slackChannel)
                     .ts(ts)
                     .text(tekst)
-                    .metadata(oversiktsmetadata)
+                    .metadata(metadata)
             }
         if (!response.isOk) {
             throw RuntimeException("Error occured when updating message on slack: ${response.error}")
@@ -321,8 +357,10 @@ class RedTeamSlackClient(
     private companion object {
         const val MORGENMELDING = "red_team_morgenmelding"
         const val INNMELDINGSOVERSIKT = "red_team_innmeldingsoversikt"
+        const val JIRAOVERSIKT = "red_team_jiraoversikt"
         val oslo: ZoneId = ZoneId.of("Europe/Oslo")
         val oversiktsmetadata = Message.Metadata(INNMELDINGSOVERSIKT, mapOf("innhold" to "innmeldingsoversikt"))
+        val jiraoversiktsmetadata = Message.Metadata(JIRAOVERSIKT, mapOf("innhold" to "jiraoversikt"))
 
         fun morgenmeldingsmetadata(dato: LocalDate) = Message.Metadata(MORGENMELDING, mapOf("dato" to dato.toString()))
     }

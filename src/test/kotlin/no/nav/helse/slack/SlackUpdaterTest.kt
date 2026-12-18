@@ -3,6 +3,7 @@ package no.nav.helse.slack
 import no.nav.helse.AbstractRedTeamTest
 import no.nav.helse.AbstractRedTeamTest.Companion.tidspunkt
 import no.nav.helse.innmeldinger.Innmelding
+import no.nav.helse.innmeldinger.Jiraoversikt
 import no.nav.helse.model.Workday
 import no.nav.helse.slack.RedTeamSlack.Companion.manglerSpeilvaktTekst
 import no.nav.helse.slack.RedTeamSlack.Companion.medSammendrag
@@ -380,6 +381,53 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
     }
 
     @Test
+    fun `poster Jira-sakene i en egen melding i tråden`() {
+        val slack = FakeRedTeamSlack()
+        val jira = Jiraoversikt(FakeInnmeldingskilde(listOf(innmelding())), START_DATE)
+        val updater = SlackUpdater(MutableClock(tidspunkt(8, 27, 12)), slack, redTeam(), lagInnmeldingsoversikt(), jira)
+
+        updater.update()
+
+        assertEquals(1, slack.oversikter.size)
+        assertEquals(listOf(slack.ts(DESEMBER_27) to jira.lag()), slack.jiraoversikter)
+    }
+
+    @Test
+    fun `oppdaterer Jira-sakene høyst én gang i minuttet, og bare når de er endret`() {
+        val slack = FakeRedTeamSlack()
+        val kilde = FakeInnmeldingskilde()
+        val jira = Jiraoversikt(kilde, START_DATE)
+        val testklokke = MutableClock(tidspunkt(8, 27, 12))
+        val updater = SlackUpdater(testklokke, slack, redTeam(), lagInnmeldingsoversikt(), jira)
+        updater.update()
+
+        kilde.innmeldinger = listOf(innmelding())
+        testklokke += Duration.ofSeconds(50)
+        updater.update()
+        assertEquals(emptyList(), slack.jiraoppdateringer)
+
+        testklokke += Duration.ofSeconds(10)
+        updater.update()
+        testklokke += Duration.ofMinutes(1)
+        updater.update()
+
+        assertEquals(listOf(slack.jiraoversiktTs(DESEMBER_27) to jira.lag()), slack.jiraoppdateringer)
+        assertEquals(1, slack.jiraoversikter.size)
+    }
+
+    @Test
+    fun `feil i Jira-sakene stopper ikke oversikten over vaktsaker`() {
+        val slack = FakeRedTeamSlack()
+        val jira = Jiraoversikt(FakeInnmeldingskilde(feil = RuntimeException("not_in_channel")), START_DATE)
+        val updater = SlackUpdater(MutableClock(tidspunkt(8, 27, 12)), slack, redTeam(), lagInnmeldingsoversikt(), jira)
+
+        updater.update()
+
+        assertEquals(1, slack.oversikter.size)
+        assertEquals(emptyList(), slack.jiraoversikter)
+    }
+
+    @Test
     fun `lager riktig tekst for posting til slack`() {
         val dato = START_DATE.plusDays(2)
         val etRedTeam = redTeam()
@@ -410,11 +458,15 @@ private class FakeRedTeamSlack(
     var søkEtterMorgenmelding = 0
     val oversikter = mutableListOf<Pair<String, String>>()
     val oppdateringer = mutableListOf<Pair<String, String>>()
+    val jiraoversikter = mutableListOf<Pair<String, String>>()
+    val jiraoppdateringer = mutableListOf<Pair<String, String>>()
     val morgenmeldingsoppdateringer = mutableListOf<Pair<String, String>>()
 
     fun ts(dato: LocalDate) = "ts-$dato"
 
     fun oversiktTs(dato: LocalDate) = "ts-oversikt-$dato"
+
+    fun jiraoversiktTs(dato: LocalDate) = "ts-jira-$dato"
 
     fun slettOversikter() = kanal.replaceAll { _, melding -> melding.copy(innmeldingsoversiktTs = null) }
 
@@ -461,6 +513,24 @@ private class FakeRedTeamSlack(
     ) {
         if (kanal.values.none { it.innmeldingsoversiktTs == ts }) throw RuntimeException("message_not_found")
         oppdateringer += ts to tekst
+    }
+
+    override fun postJiraoversikt(
+        tråd: String,
+        tekst: String,
+    ): String {
+        jiraoversikter += tråd to tekst
+        val dato = kanal.entries.single { it.value.ts == tråd }.key
+        kanal[dato] = kanal.getValue(dato).copy(jiraoversiktTs = jiraoversiktTs(dato))
+        return jiraoversiktTs(dato)
+    }
+
+    override fun oppdaterJiraoversikt(
+        ts: String,
+        tekst: String,
+    ) {
+        if (kanal.values.none { it.jiraoversiktTs == ts }) throw RuntimeException("message_not_found")
+        jiraoppdateringer += ts to tekst
     }
 
     override fun oppdaterMorgenmelding(

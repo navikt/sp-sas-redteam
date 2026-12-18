@@ -10,6 +10,7 @@ Imaget heter `sp-sas-redteam` som repoet, men Nais-applikasjonen heter av histor
 - **Valg av speilvakt:** På https://speilvakt.ansatt.nav.no velger du hvem som har speilvakt (se [frontend/](frontend/README.md)). Alle i teamkanalen #team-sas kan velges. Nye i kanalen kan velges innen ti minutter. De gamle adressene https://sykepenger-red-team.ansatt.nav.no og https://sykepenger-red-team.intern.nav.no virker fortsatt.
 - **Slack:** Poster dagens speilvakt i kanalen til teamet hver morgen og oppdaterer Slack-gruppa for Speilvakt. Meldingene lenker til rutinen for Speilvakt på sas-whiteboard. Endres hvem som har vakt samme dag, redigerer appen morgenmeldingen i stedet for å poste en ny. Slack varsler ikke om omtaler i en redigert melding, så de som er nye, tagges i tråden. Nye meldinger postes mellom kl. 08 og 20, og de som har vakt, tagges bare på arbeidsdager mellom kl. 08 og 16. Ellers står navnene i meldingen. På helger og helligdager poster appen en morgenmelding uten speilvakt, så oversikten kommer likevel. Den tagger ingen og lar Slack-gruppa være i fred. På vaktdager der ingen er valgt, ber morgenmeldingen om at noen velger speilvakt, og tagger Slack-gruppa. Gruppa har da fortsatt de som hadde vakt sist, fordi en Slack-gruppe ikke kan være tom.
 - **Oversikt over vaktsaker:** Svarer i tråden under morgenmeldingen med en oversikt over åpne vaktsaker fra coachene i #helseytelser-coach-speilvakt, og oppdaterer den når som helst på døgnet. Et kort sammendrag med antall åpne saker og alderen på den eldste redigeres inn i selve morgenmeldingen, så de som har vakt, ikke blir tagget på nytt. Status leses fra emojiene, og hver gruppe viser den eldste vaktsaken først. Hastegraden (A, B eller C) leses fra valget i workflowen, og resten av meldingsteksten tas aldri med.
+- **Oversikt over Jira-saker:** Svarer også i tråden med en egen melding over åpne saker i #bømlo-bare-jira-saker. Status leses fra de samme emojiene som for vaktsakene. Meldingen har bare én telling øverst og ingen hastegrad, alder eller statistikk. Den hentes og oppdateres høyst én gang i minuttet.
 
 ## Integrasjoner
 
@@ -17,7 +18,7 @@ Imaget heter `sp-sas-redteam` som repoet, men Nais-applikasjonen heter av histor
 - **Leser** medlemmene i #team-sas-sosialt og tagger to av dem i fredagstullet der.
 - Medlemslistene krever scopet `channels:read` (eller `groups:read` for private kanaler) og `users:read`.
 - **Lagrer** hvem som er valgt, i en GCP-bøtte.
-- **Leser** vaktsaker og emojier fra #helseytelser-coach-speilvakt i Slack.
+- **Leser** vaktsaker og emojier fra #helseytelser-coach-speilvakt og Jira-saker og emojier fra #bømlo-bare-jira-saker i Slack. Boten må være invitert til begge kanalene, og trenger scopet `groups:history` for private kanaler og `channels:history` for offentlige.
 - **Sender** meldinger og oppdaterer brukergruppa i Slack.
 
 ## Se meldingene lokalt
