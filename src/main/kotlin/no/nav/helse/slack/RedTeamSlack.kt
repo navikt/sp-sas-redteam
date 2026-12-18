@@ -84,7 +84,10 @@ interface RedTeamSlack {
         tekst: String,
     )
 
-    fun tullOgFjas()
+    /** Ser i historikken til tullekanalen om fredagstullet allerede er postet i dag, også før en omstart. */
+    fun harTullet(dato: LocalDate): Boolean
+
+    fun tullOgFjas(dato: LocalDate)
 
     fun updateRedTeamGroup(team: Workday)
 
@@ -328,18 +331,39 @@ class RedTeamSlackClient(
         }
     }
 
-    override fun tullOgFjas() {
-        val kandidater = tullefolk().shuffled().take(2)
-        siNoeTull(tulleMessages.shuffled().first()("<@${kandidater.last().slackId}>"))
-        siNoeTull(memeMessages.shuffled().first()("<@${kandidater.first().slackId}>"))
+    override fun harTullet(dato: LocalDate): Boolean {
+        val historikk =
+            client.methods(token).conversationsHistory {
+                it
+                    .channel(tullekanal)
+                    .oldest(dato.atStartOfDay(oslo).toEpochSecond().toString())
+                    .includeAllMetadata(true)
+                    .limit(200)
+            }
+        if (!historikk.isOk) {
+            throw RuntimeException("Error occured when reading slack history: ${historikk.error} ${historikk.needed.orEmpty()}")
+        }
+        return historikk.messages.any {
+            it.metadata?.eventType == FREDAGSTULL && it.metadata.eventPayload?.get("dato") == dato.toString()
+        }
     }
 
-    private fun siNoeTull(fjas: String) {
+    override fun tullOgFjas(dato: LocalDate) {
+        val kandidater = tullefolk().shuffled().take(2)
+        siNoeTull(tulleMessages.shuffled().first()("<@${kandidater.last().slackId}>"), dato)
+        siNoeTull(memeMessages.shuffled().first()("<@${kandidater.first().slackId}>"), dato)
+    }
+
+    private fun siNoeTull(
+        fjas: String,
+        dato: LocalDate,
+    ) {
         val response =
             client.methods(token).chatPostMessage {
                 it
                     .channel(tullekanal)
                     .text(fjas)
+                    .metadata(Message.Metadata(FREDAGSTULL, mapOf("dato" to dato.toString())))
             }
         if (!response.isOk) {
             throw RuntimeException("Error occured when posting to slack: ${response.errors}")
@@ -358,6 +382,7 @@ class RedTeamSlackClient(
         const val MORGENMELDING = "red_team_morgenmelding"
         const val INNMELDINGSOVERSIKT = "red_team_innmeldingsoversikt"
         const val JIRAOVERSIKT = "red_team_jiraoversikt"
+        const val FREDAGSTULL = "red_team_fredagstull"
         val oslo: ZoneId = ZoneId.of("Europe/Oslo")
         val oversiktsmetadata = Message.Metadata(INNMELDINGSOVERSIKT, mapOf("innhold" to "innmeldingsoversikt"))
         val jiraoversiktsmetadata = Message.Metadata(JIRAOVERSIKT, mapOf("innhold" to "jiraoversikt"))

@@ -218,17 +218,22 @@ class SlackUpdater(
 
     private fun erITulletidsrommet() = now.dayOfWeek == DayOfWeek.FRIDAY && now.toLocalTime() in tulletidsrommet
 
+    // Historikken i tullekanalen sjekkes før posting, så en omstart ikke gir nytt tull samme fredag.
+    // Kan vi ikke se om det er tullet, tuller vi ikke.
     private fun tulle() {
-        if (erITulletidsrommet() && !tulleLock) {
-            try {
-                slackClient.tullOgFjas()
-                logger.info("Tulla litt")
-                tulleLock = true
-            } catch (e: Exception) {
-                logger.error("Error occurred attempting to use slack API", e)
-            }
-        } else if (!erITulletidsrommet() && tulleLock) {
+        if (!erITulletidsrommet()) {
             tulleLock = false
+            return
+        }
+        if (tulleLock) return
+        try {
+            if (!slackClient.harTullet(today)) {
+                slackClient.tullOgFjas(today)
+                logger.info("Tulla litt")
+            }
+            tulleLock = true
+        } catch (e: Exception) {
+            logger.error("Error occurred attempting to use slack API", e)
         }
     }
 }

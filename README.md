@@ -15,7 +15,7 @@ Imaget heter `sp-sas-redteam` som repoet, men Nais-applikasjonen heter av histor
 ## Integrasjoner
 
 - **Leser** hvem som kan ha speilvakt, fra medlemmene i #team-sas. Bots og deaktiverte brukere tas ikke med.
-- **Leser** medlemmene i #team-sas-sosialt og tagger to av dem i fredagstullet der.
+- **Leser** medlemmene i #team-sas-sosialt og tagger to av dem i fredagstullet der. Før tullet postes, leser appen historikken i kanalen, så det bare kommer én tullemelding og én mememelding per fredag, også når appen startes på nytt. Det krever scopet `channels:history`, eller `groups:history` hvis kanalen er privat, og at boten er med i kanalen.
 - Medlemslistene krever scopet `channels:read` (eller `groups:read` for private kanaler) og `users:read`.
 - **Lagrer** hvem som er valgt, i en GCP-bøtte.
 - **Leser** vaktsaker og emojier fra #helseytelser-coach-speilvakt og Jira-saker og emojier fra #team-sas-jira i Slack. Begge kanalene er private, så boten må være invitert til dem og trenger scopet `groups:history`.

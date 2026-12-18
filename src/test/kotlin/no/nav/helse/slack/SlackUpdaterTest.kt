@@ -428,6 +428,29 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
     }
 
     @Test
+    fun `tuller bare én gang per fredag, også etter omstart`() {
+        val slack = FakeRedTeamSlack()
+        val fredag = tidspunkt(9, 23, 12)
+        val updater = SlackUpdater(MutableClock(fredag), slack, redTeam(), lagInnmeldingsoversikt())
+        updater.update()
+        updater.update()
+
+        SlackUpdater(MutableClock(fredag.plusSeconds(600)), slack, redTeam(), lagInnmeldingsoversikt()).update()
+
+        assertEquals(listOf(LocalDate.of(2022, 12, 23)), slack.tull)
+    }
+
+    @Test
+    fun `tuller ikke når det ikke går å se om det er tullet i dag`() {
+        val slack = FakeRedTeamSlack(feilVedTullesøk = RuntimeException("missing_scope"))
+        val updater = SlackUpdater(MutableClock(tidspunkt(9, 23, 12)), slack, redTeam(), lagInnmeldingsoversikt())
+
+        updater.update()
+
+        assertEquals(emptyList(), slack.tull)
+    }
+
+    @Test
     fun `lager riktig tekst for posting til slack`() {
         val dato = START_DATE.plusDays(2)
         val etRedTeam = redTeam()
@@ -447,6 +470,7 @@ private fun innmelding(vararg emojier: String) = Innmelding("1", tidspunkt(9, 26
 private class FakeRedTeamSlack(
     var feilVedGruppeoppdatering: Exception? = null,
     private val feilVedSøk: Exception? = null,
+    private val feilVedTullesøk: Exception? = null,
 ) : RedTeamSlack {
     private val kanal = mutableMapOf<LocalDate, Morgenmelding>()
     val postedeMorgenmeldinger = mutableListOf<LocalDate>()
@@ -458,6 +482,7 @@ private class FakeRedTeamSlack(
     var søkEtterMorgenmelding = 0
     val oversikter = mutableListOf<Pair<String, String>>()
     val oppdateringer = mutableListOf<Pair<String, String>>()
+    val tull = mutableListOf<LocalDate>()
     val jiraoversikter = mutableListOf<Pair<String, String>>()
     val jiraoppdateringer = mutableListOf<Pair<String, String>>()
     val morgenmeldingsoppdateringer = mutableListOf<Pair<String, String>>()
@@ -550,7 +575,14 @@ private class FakeRedTeamSlack(
         trådsvar += tråd to tekst
     }
 
-    override fun tullOgFjas() {}
+    override fun harTullet(dato: LocalDate): Boolean {
+        feilVedTullesøk?.let { throw it }
+        return dato in tull
+    }
+
+    override fun tullOgFjas(dato: LocalDate) {
+        tull += dato
+    }
 
     override fun updateRedTeamGroup(team: Workday) {
         feilVedGruppeoppdatering?.let { throw it }
