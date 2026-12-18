@@ -17,8 +17,6 @@ spec:
       cpu: 50m
       memory: 64Mi
   ingresses:
-    - https://sykepenger-red-team.intern.nav.no
-    - https://sykepenger-red-team.ansatt.nav.no
     - https://speilvakt.ansatt.nav.no
   replicas:
     min: 1
