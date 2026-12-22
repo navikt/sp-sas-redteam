@@ -85,7 +85,7 @@ jobs:
           echo "ref=$ref" >> "$GITHUB_OUTPUT"
 
       - name: Generer SBOM, attester og signer
-        uses: nais/attest-sign@718bde5819a07316ceb62c0b4c971d9ffd2f926e # v2.1.10
+        uses: nais/attest-sign@537dde3388f9cc7712a0c98a21e9d10fccbca8aa # v2.1.13
         with:
           image_ref: ${{ steps.jib.outputs.ref }}
 
