@@ -99,7 +99,8 @@ interface RedTeamSlack {
         fun Workday.tekst(tagg: Boolean) = if (tagg) toPostText() else toNameText()
 
         private const val RUTINE = ":book: <https://sas-whiteboard.ansatt.nav.no/speilvakt.html|Rutinen for speilvakt>"
-        private const val LENKER = ":hammer_and_wrench: <https://speilvakt.ansatt.nav.no|Endre speilvakt> · $RUTINE"
+        private const val DASHBOARD = ":grafana: <https://grafana.nav.cloud.nais.io/d/speilvakt/speilvakt?from=now-24h&to=now&timezone=browser&var-datasource=000000021&refresh=1m|Dashboard for speilvakt>"
+        private const val LENKER = ":hammer_and_wrench: <https://speilvakt.ansatt.nav.no|Endre speilvakt> · $RUTINE · $DASHBOARD"
         private val formatter =
             DateTimeFormatterBuilder()
                 .appendText(ChronoField.DAY_OF_MONTH)

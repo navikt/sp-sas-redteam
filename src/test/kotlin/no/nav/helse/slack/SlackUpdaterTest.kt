@@ -146,7 +146,8 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
                 ":pilot: :small_airplane: Speilvakt 27. December: <@slackid-David>, <@slackid-Sondre>",
                 ":inbox_tray: *1 åpen vaktsak:* 1 ikke tatt. Den er 1 arbeidsdag gammel.",
                 ":hammer_and_wrench: <https://speilvakt.ansatt.nav.no|Endre speilvakt> · " +
-                    ":book: <https://sas-whiteboard.ansatt.nav.no/speilvakt.html|Rutinen for speilvakt>",
+                    ":book: <https://sas-whiteboard.ansatt.nav.no/speilvakt.html|Rutinen for speilvakt> · " +
+                    ":grafana: <https://grafana.nav.cloud.nais.io/d/speilvakt/speilvakt?from=now-24h&to=now&timezone=browser&var-datasource=000000021&refresh=1m|Dashboard for speilvakt>",
             ),
             slack.morgenmeldingsoppdateringer
                 .last()
@@ -361,7 +362,8 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
                 ":pilot: :small_airplane: Speilvakt 27. December: <@slackid-Morten>, <@slackid-Sondre>",
                 ":inbox_tray: *1 åpen vaktsak:* 1 ikke tatt. Den er 1 arbeidsdag gammel.",
                 ":hammer_and_wrench: <https://speilvakt.ansatt.nav.no|Endre speilvakt> · " +
-                    ":book: <https://sas-whiteboard.ansatt.nav.no/speilvakt.html|Rutinen for speilvakt>",
+                    ":book: <https://sas-whiteboard.ansatt.nav.no/speilvakt.html|Rutinen for speilvakt> · " +
+                    ":grafana: <https://grafana.nav.cloud.nais.io/d/speilvakt/speilvakt?from=now-24h&to=now&timezone=browser&var-datasource=000000021&refresh=1m|Dashboard for speilvakt>",
             ),
             slack.morgenmeldingsoppdateringer
                 .last()
