@@ -164,7 +164,7 @@ fun Application.configureRouting(mediator: RedteamMediator) {
                     ContentType.Application.Json,
                     HttpStatusCode.BadRequest,
                 )
-                logger.error("Error during overriding red-team: {}", e.message)
+                logger.warn("Error during overriding red-team: {}", e.message)
                 return@post
             }
             call.respondText("OK")

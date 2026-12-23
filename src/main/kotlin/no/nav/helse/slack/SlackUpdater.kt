@@ -66,7 +66,7 @@ class SlackUpdater(
             // Slack-gruppa kan ikke være tom, så den beholder de forrige når ingen har speilvakt
             if (redTeamForDay.harSpeilvakt()) slackClient.updateRedTeamGroup(redTeamForDay)
         } catch (e: Exception) {
-            logger.error("Klarte ikke å oppdatere Slack-gruppa etter at speilvakt ble endret", e)
+            logger.warn("Klarte ikke å oppdatere Slack-gruppa etter at speilvakt ble endret", e)
         }
         try {
             // Uten morgenmelding er det ingenting å redigere. Den får med endringen når den postes.
@@ -84,7 +84,7 @@ class SlackUpdater(
             val nye = redTeamForDay.speilvakt.filterNot { it.slackId in tidligere }
             if (skalTagge && nye.isNotEmpty()) slackClient.svarITråden(morgenmelding.ts, nyeSpeilvakterTekst(nye))
         } catch (e: Exception) {
-            logger.error("Klarte ikke å oppdatere morgenmeldingen etter at speilvakt ble endret", e)
+            logger.warn("Klarte ikke å oppdatere morgenmeldingen etter at speilvakt ble endret", e)
         }
     }
 
@@ -99,7 +99,7 @@ class SlackUpdater(
             try {
                 slackClient.finnMorgenmelding(today)
             } catch (e: Exception) {
-                logger.error("Klarte ikke å se etter dagens morgenmelding i Slack", e)
+                logger.warn("Klarte ikke å se etter dagens morgenmelding i Slack", e)
                 return
             }
         if (morgenmelding == null) {
@@ -139,7 +139,7 @@ class SlackUpdater(
                 logger.info("Oversikten over Jira-saker er oppdatert")
             }
         } catch (e: Exception) {
-            logger.error("Klarte ikke å poste eller oppdatere oversikten over Jira-saker", e)
+            logger.warn("Klarte ikke å poste eller oppdatere oversikten over Jira-saker", e)
         }
     }
 
@@ -153,7 +153,7 @@ class SlackUpdater(
                 logger.info("Morgenmeldingen for en dag uten red team er postet")
             }
         } catch (e: Exception) {
-            logger.error("Klarte ikke å poste morgenmeldingen for en dag uten red team", e)
+            logger.warn("Klarte ikke å poste morgenmeldingen for en dag uten red team", e)
             null
         }
     }
@@ -167,7 +167,7 @@ class SlackUpdater(
                 logger.info("Today's red team has been posted to slack")
             }
         } catch (e: Exception) {
-            logger.error("Error occurred attempting to use slack API", e)
+            logger.warn("Error occurred attempting to use slack API", e)
             null
         }
 
@@ -179,7 +179,7 @@ class SlackUpdater(
             sistPostet = Oversikt(ts, tekst)
             logger.info("Oversikten over innmeldinger er postet i tråden til dagens red team")
         } catch (e: Exception) {
-            logger.error("Klarte ikke å poste oversikten over innmeldinger", e)
+            logger.warn("Klarte ikke å poste oversikten over innmeldinger", e)
         }
     }
 
@@ -193,7 +193,7 @@ class SlackUpdater(
             try {
                 innmeldingsoversikt.lagTekster(clock.instant())
             } catch (e: Exception) {
-                logger.error("Klarte ikke å lage oversikten over innmeldinger", e)
+                logger.warn("Klarte ikke å lage oversikten over innmeldinger", e)
                 return
             }
         try {
@@ -203,7 +203,7 @@ class SlackUpdater(
                 logger.info("Oversikten over innmeldinger er oppdatert")
             }
         } catch (e: Exception) {
-            logger.error("Klarte ikke å oppdatere oversikten over innmeldinger", e)
+            logger.warn("Klarte ikke å oppdatere oversikten over innmeldinger", e)
         }
         try {
             val nyTekst = medSammendrag(morgenmelding.tekst, tekster.sammendrag)
@@ -212,7 +212,7 @@ class SlackUpdater(
                 logger.info("Sammendraget i morgenmeldingen er oppdatert")
             }
         } catch (e: Exception) {
-            logger.error("Klarte ikke å oppdatere sammendraget i morgenmeldingen", e)
+            logger.warn("Klarte ikke å oppdatere sammendraget i morgenmeldingen", e)
         }
     }
 
@@ -233,7 +233,7 @@ class SlackUpdater(
             }
             tulleLock = true
         } catch (e: Exception) {
-            logger.error("Error occurred attempting to use slack API", e)
+            logger.warn("Error occurred attempting to use slack API", e)
         }
     }
 }
