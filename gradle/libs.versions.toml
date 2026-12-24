@@ -21,7 +21,7 @@ logstash-logback-encoder = "net.logstash.logback:logstash-logback-encoder:9.0"
 slack-api-client-kotlinExtension = { module = "com.slack.api:slack-api-client-kotlin-extension", version.ref = "slackApi" }
 slack-api-model-kotlinExtension = { module = "com.slack.api:slack-api-model-kotlin-extension", version.ref = "slackApi" }
 
-google-cloud-storage = "com.google.cloud:google-cloud-storage:2.81.0"
+google-cloud-storage = "com.google.cloud:google-cloud-storage:2.82.0"
 
 mockk = "io.mockk:mockk:1.14.13"
 
