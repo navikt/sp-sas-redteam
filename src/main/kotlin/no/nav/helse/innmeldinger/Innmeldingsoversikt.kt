@@ -21,6 +21,19 @@ interface Innmeldingskilde {
 /** Linjen i morgenmeldingen som begynner med dette, er sammendraget og byttes ut når tallene endres. */
 const val SAMMENDRAGSMERKE = ":inbox_tray: "
 
+/** Som [SAMMENDRAGSMERKE], men for Jira-sakene. Linjen står under sammendraget av vaktsakene. */
+const val JIRASAMMENDRAGSMERKE = ":ticket: "
+
+/** Sammendragene i morgenmeldingen, i den rekkefølgen de står. */
+val SAMMENDRAGSMERKER = listOf(SAMMENDRAGSMERKE, JIRASAMMENDRAGSMERKE)
+
+internal fun oppramsing(deler: List<String>) =
+    if (deler.size <= 1) {
+        deler.joinToString()
+    } else {
+        deler.dropLast(1).joinToString(", ") + " og " + deler.last()
+    }
+
 /** Oversikten i tråden og det korte sammendraget i morgenmeldingen, laget fra samme oppslag i Slack. */
 data class Innmeldingstekster(
     val oversikt: String,
@@ -98,13 +111,6 @@ class Innmeldingsoversikt(
             }
         return "$SAMMENDRAGSMERKE*$antall:* ${oppramsing(fordeling)}. $alder"
     }
-
-    private fun oppramsing(deler: List<String>) =
-        if (deler.size <= 1) {
-            deler.joinToString()
-        } else {
-            deler.dropLast(1).joinToString(", ") + " og " + deler.last()
-        }
 
     private fun StringBuilder.seksjon(
         overskrift: String,

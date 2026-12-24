@@ -2,7 +2,7 @@ package no.nav.helse.slack
 
 import com.slack.api.Slack
 import com.slack.api.model.Message
-import no.nav.helse.innmeldinger.SAMMENDRAGSMERKE
+import no.nav.helse.innmeldinger.SAMMENDRAGSMERKER
 import no.nav.helse.model.MemberDto
 import no.nav.helse.model.RedTeamMember
 import no.nav.helse.model.Workday
@@ -128,26 +128,29 @@ interface RedTeamSlack {
 
         private fun oppramsing(ord: List<String>) = if (ord.size < 2) ord.joinToString() else ord.dropLast(1).joinToString() + " og " + ord.last()
 
-        /** Bytter ut teksten i morgenmeldingen, men beholder sammendraget av vaktsaker som står der. */
+        /** Bytter ut teksten i morgenmeldingen, men beholder sammendragene som står der. */
         fun medSammendragFra(
             morgenmelding: String,
             nyTekst: String,
-        ): String {
-            val sammendrag = morgenmelding.lines().firstOrNull { it.startsWith(SAMMENDRAGSMERKE) } ?: return nyTekst
-            return medSammendrag(nyTekst, sammendrag)
-        }
+        ) = morgenmelding
+            .lines()
+            .filter { linje -> SAMMENDRAGSMERKER.any { linje.startsWith(it) } }
+            .fold(nyTekst, ::medSammendrag)
 
         /**
          * Setter sammendraget inn rett over lenkene på siste linje, eller bytter ut sammendraget
-         * som står der fra før. Resten av teksten, med omtalene, er urørt.
+         * av samme slag som står der fra før. Sammendragene står i rekkefølgen i [SAMMENDRAGSMERKER].
+         * Resten av teksten, med omtalene, er urørt.
          */
         fun medSammendrag(
             morgenmelding: String,
             sammendrag: String,
         ): String {
-            val linjer = morgenmelding.lines().filterNot { it.startsWith(SAMMENDRAGSMERKE) }
+            fun merke(linje: String) = SAMMENDRAGSMERKER.indexOfFirst { linje.startsWith(it) }
+            val (sammendragene, linjer) = morgenmelding.lines().partition { merke(it) >= 0 }
+            val nye = (sammendragene.filterNot { merke(it) == merke(sammendrag) } + sammendrag).sortedBy(::merke)
             val førLenkene = (linjer.size - 1).coerceAtLeast(0)
-            return (linjer.take(førLenkene) + sammendrag + linjer.drop(førLenkene)).joinToString("\n")
+            return (linjer.take(førLenkene) + nye + linjer.drop(førLenkene)).joinToString("\n")
         }
     }
 }

@@ -7,6 +7,7 @@ import no.nav.helse.innmeldinger.Jiraoversikt
 import no.nav.helse.model.Workday
 import no.nav.helse.slack.RedTeamSlack.Companion.manglerSpeilvaktTekst
 import no.nav.helse.slack.RedTeamSlack.Companion.medSammendrag
+import no.nav.helse.slack.RedTeamSlack.Companion.medSammendragFra
 import no.nav.helse.slack.RedTeamSlack.Companion.morgenmeldingUtenRedTeamTekst
 import no.nav.helse.slack.RedTeamSlack.Companion.morgenmeldingstekst
 import no.nav.helse.slack.RedTeamSlack.Companion.toPostText
@@ -380,6 +381,32 @@ internal class SlackUpdaterTest : AbstractRedTeamTest() {
         assertEquals(medSammendrag, medSammendrag(morgenmelding, ":inbox_tray: Ny"))
         assertEquals(medSammendrag, medSammendrag(medSammendrag.replace("Ny", "Gammel"), ":inbox_tray: Ny"))
         assertEquals("Ingen har speilvakt\n:inbox_tray: Ny\nLenker", medSammendrag("Ingen har speilvakt\nLenker", ":inbox_tray: Ny"))
+    }
+
+    @Test
+    fun `sammendraget av Jira-sakene står under vaktsakene og byttes ut for seg`() {
+        val begge = "Speilvakt\n:inbox_tray: Vakt\n:ticket: Jira\nLenker"
+
+        assertEquals(begge, medSammendrag("Speilvakt\n:ticket: Jira\nLenker", ":inbox_tray: Vakt"))
+        assertEquals(begge, medSammendrag(begge.replace("Jira", "Gammel"), ":ticket: Jira"))
+        assertEquals("Ny\n:inbox_tray: Vakt\n:ticket: Jira\nLenker2", medSammendragFra(begge, "Ny\nLenker2"))
+    }
+
+    @Test
+    fun `legger sammendraget av Jira-sakene inn i morgenmeldingen`() {
+        val slack = FakeRedTeamSlack()
+        val jira = Jiraoversikt(FakeInnmeldingskilde(listOf(innmelding())), START_DATE)
+        val updater = SlackUpdater(MutableClock(tidspunkt(8, 27, 12)), slack, redTeam(), lagInnmeldingsoversikt(), jira)
+
+        updater.update()
+        updater.update()
+
+        assertEquals(1, slack.morgenmeldingsoppdateringer.size)
+        val linjer = slack.morgenmeldingsoppdateringer.single().second.lines()
+        assertEquals(
+            listOf(":inbox_tray: *Ingen åpne vaktsaker* :tada:", ":ticket: *1 åpen Jira-sak:* 1 ikke tatt."),
+            linjer.subList(1, 3),
+        )
     }
 
     @Test

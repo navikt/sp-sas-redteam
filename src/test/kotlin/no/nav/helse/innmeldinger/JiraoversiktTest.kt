@@ -37,7 +37,20 @@ internal class JiraoversiktTest {
         )
     }
 
-    private fun oversikt(vararg saker: Innmelding) =
+    @Test
+    fun `lager et kort sammendrag til morgenmeldingen`() {
+        val underArbeid = sak(LocalDateTime.of(2026, 12, 10, 10, 0), "eyes" to "U1")
+        val ikkeTatt = sak(LocalDateTime.of(2026, 11, 24, 9, 0))
+        val løst = sak(LocalDateTime.of(2026, 12, 9, 8, 0), "solved" to "U2")
+
+        assertEquals(":ticket: *2 åpne Jira-saker:* 1 ikke tatt og 1 under arbeid.", tekster(underArbeid, ikkeTatt, løst).sammendrag)
+        assertEquals(":ticket: *1 åpen Jira-sak:* 1 under arbeid.", tekster(underArbeid).sammendrag)
+        assertEquals(":ticket: *Ingen åpne Jira-saker* :tada:", tekster(løst).sammendrag)
+    }
+
+    private fun oversikt(vararg saker: Innmelding) = tekster(*saker).oversikt
+
+    private fun tekster(vararg saker: Innmelding) =
         Jiraoversikt(
             kilde =
                 object : Innmeldingskilde {
@@ -48,7 +61,7 @@ internal class JiraoversiktTest {
                     override fun navn(brukerId: String) = mapOf("U1" to "Kari", "U2" to "Per").getValue(brukerId)
                 },
             startdato = startdato,
-        ).lag()
+        ).lagTekster()
 
     private fun sak(
         tidspunkt: LocalDateTime,
