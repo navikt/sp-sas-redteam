@@ -43,6 +43,9 @@ class SlackUpdater(
     private val jiraintervall = Duration.ofMinutes(1)
     private var jiraHentet: Instant? = null
 
+    // Siste sammendrag av Jira-sakene, så det kan redigeres inn uten å hente sakene på nytt
+    private var jirasammendrag: String? = null
+
     private data class Oversikt(
         val ts: String,
         val tekst: String,
@@ -110,12 +113,15 @@ class SlackUpdater(
             return
         }
         val oversiktTs = morgenmelding.innmeldingsoversiktTs
-        if (oversiktTs != null) {
-            oppdater(morgenmelding, oversiktTs)
-        } else if (now.hour in postetimer) {
-            postInnmeldingsoversikt(morgenmelding.ts)
-        }
+        val vaktsammendrag =
+            if (oversiktTs != null) {
+                oppdater(oversiktTs)
+            } else {
+                if (now.hour in postetimer) postInnmeldingsoversikt(morgenmelding.ts)
+                null
+            }
         oppdaterJiraoversikt(morgenmelding.ts, morgenmelding.jiraoversiktTs)
+        oppdaterSammendrag(morgenmelding, listOfNotNull(vaktsammendrag, jirasammendrag))
     }
 
     // Egen melding i tråden, med egen feilhåndtering, så en feil her ikke stopper oversikten over vaktsaker
@@ -129,7 +135,9 @@ class SlackUpdater(
         if (jiraHentet?.let { Duration.between(it, nå) < jiraintervall } == true) return
         jiraHentet = nå
         try {
-            val tekst = jiraoversikt.lag()
+            val tekster = jiraoversikt.lagTekster()
+            jirasammendrag = tekster.sammendrag
+            val tekst = tekster.oversikt
             if (jiraoversiktTs == null) {
                 sistPostetJira = Oversikt(slackClient.postJiraoversikt(tråd = tråd, tekst = tekst), tekst)
                 logger.info("Oversikten over Jira-saker er postet i tråden til dagens red team")
@@ -183,18 +191,15 @@ class SlackUpdater(
         }
     }
 
-    // Sammendraget i morgenmeldingen kommer først her, etter at oversikten er postet, og redigeres inn,
-    // så red team ikke blir tagget på nytt
-    private fun oppdater(
-        morgenmelding: Morgenmelding,
-        oversiktTs: String,
-    ) {
+    // Sammendragene i morgenmeldingen kommer først etter at oversiktene er postet, og redigeres inn,
+    // så red team ikke blir tagget på nytt. Returnerer sammendraget av vaktsakene.
+    private fun oppdater(oversiktTs: String): String? {
         val tekster =
             try {
                 innmeldingsoversikt.lagTekster(clock.instant())
             } catch (e: Exception) {
                 logger.warn("Klarte ikke å lage oversikten over innmeldinger", e)
-                return
+                return null
             }
         try {
             if (sistPostet != Oversikt(oversiktTs, tekster.oversikt)) {
@@ -205,8 +210,16 @@ class SlackUpdater(
         } catch (e: Exception) {
             logger.warn("Klarte ikke å oppdatere oversikten over innmeldinger", e)
         }
+        return tekster.sammendrag
+    }
+
+    // Alle sammendragene redigeres inn i én og samme redigering
+    private fun oppdaterSammendrag(
+        morgenmelding: Morgenmelding,
+        sammendrag: List<String>,
+    ) {
         try {
-            val nyTekst = medSammendrag(morgenmelding.tekst, tekster.sammendrag)
+            val nyTekst = sammendrag.fold(morgenmelding.tekst, ::medSammendrag)
             if (nyTekst != morgenmelding.tekst) {
                 slackClient.oppdaterMorgenmelding(ts = morgenmelding.ts, dato = today, tekst = nyTekst)
                 logger.info("Sammendraget i morgenmeldingen er oppdatert")
